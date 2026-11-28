@@ -15,3 +15,7 @@ dist/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Unoptimized AI 3D source meshes (keep only compressed public/models/*.glb in git)
+raw_models/
+

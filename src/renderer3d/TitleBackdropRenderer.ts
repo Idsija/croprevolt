@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { attachStudioSoftboxEnvironment } from './glbModels';
 import {
   CraftTextureLibrary,
   createPaperStandeeRig,
@@ -18,8 +19,9 @@ export class TitleBackdropRenderer {
   private camera: THREE.PerspectiveCamera;
   private textures: CraftTextureLibrary;
   private root = new THREE.Group();
+  private disposeEnv: () => void = () => {};
 
-  private standees: Array<{ rig: PaperStandeeRig; phase: number; baseY: number }> = [];
+  private standees: Array<{ rig: PaperStandeeRig; team: 'player' | 'enemy'; phase: number; baseY: number }> = [];
   private trees: Array<{ obj: THREE.Object3D; phase: number }> = [];
   private clouds: Array<{ obj: THREE.Object3D; baseX: number; phase: number }> = [];
   private waterMeshes: Array<{ mesh: THREE.Mesh; baseY: number; phase: number }> = [];
@@ -47,6 +49,7 @@ export class TitleBackdropRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#8ac4c7');
     this.scene.fog = new THREE.FogExp2('#8ac4c7', 0.009);
+    this.disposeEnv = attachStudioSoftboxEnvironment(this.renderer, this.scene, 0.3);
 
     this.camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 90);
     this.textures = new CraftTextureLibrary();
@@ -477,7 +480,7 @@ export class TitleBackdropRenderer {
       }
       rig.root.position.set(item.x, item.y, item.z);
       this.root.add(rig.root);
-      this.standees.push({ rig, phase: idx * 0.95, baseY: item.y });
+      this.standees.push({ rig, team: item.team, phase: idx * 0.95, baseY: item.y });
     });
   }
 
@@ -506,12 +509,24 @@ export class TitleBackdropRenderer {
     this.camera.position.set(Math.sin(yaw) * dist, camY, Math.cos(yaw) * dist);
     this.camera.lookAt(0, 0.45, -0.3);
 
-    // Billboard standees to camera + joyful idle bounce!
+    // Billboard 2D standees to camera; keep 3D sculpted .glb figurines anchored with stop-motion ~14 FPS hops!
+    const stopT = Math.floor(this.elapsed * 14) / 14;
     for (const s of this.standees) {
-      s.rig.root.rotation.y = yaw;
-      const bounce = Math.abs(Math.sin(this.elapsed * 2.8 + s.phase)) * 0.065;
-      s.rig.tiltGroup.position.y = bounce;
-      s.rig.tiltGroup.rotation.z = Math.sin(this.elapsed * 1.4 + s.phase) * 0.032;
+      if (s.rig.is3dModel) {
+        s.rig.root.rotation.y = 0;
+        s.rig.flipGroup.rotation.y = s.team === 'player' ? 0.48 : -0.48;
+        const bounce = Math.abs(Math.sin(stopT * 2.8 + s.phase)) * 0.065;
+        const sq = 1 + Math.sin(stopT * 5.6 + s.phase) * 0.028;
+        s.rig.tiltGroup.position.y = bounce;
+        s.rig.tiltGroup.rotation.z = Math.sin(stopT * 1.4 + s.phase) * 0.032;
+        s.rig.tiltGroup.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+        s.rig.update3d(dt);
+      } else {
+        s.rig.root.rotation.y = yaw;
+        const bounce = Math.abs(Math.sin(this.elapsed * 2.8 + s.phase)) * 0.065;
+        s.rig.tiltGroup.position.y = bounce;
+        s.rig.tiltGroup.rotation.z = Math.sin(this.elapsed * 1.4 + s.phase) * 0.032;
+      }
     }
 
     for (const t of this.trees) {
@@ -542,6 +557,7 @@ export class TitleBackdropRenderer {
         else m.material.dispose();
       }
     });
+    this.disposeEnv();
     this.textures.dispose();
     this.renderer.dispose();
   }

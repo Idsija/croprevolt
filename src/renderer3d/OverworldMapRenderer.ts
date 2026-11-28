@@ -3,6 +3,7 @@ import { compactMultiMaterialMesh } from './geometryUtils';
 import { ACTS } from '../engine/mapgen';
 import type { BoardTheme, NodeType, SeasonNode } from '../engine/types';
 import { roundRect } from '../renderer/particles';
+import { attachStudioSoftboxEnvironment } from './glbModels';
 import {
   CraftTextureLibrary,
   createPaperStandeeRig,
@@ -141,6 +142,7 @@ export class OverworldMapRenderer {
   private elapsed = 0;
   private resizeObserver: ResizeObserver;
   private destroyed = false;
+  private disposeEnv: () => void = () => {};
 
   private leaderHopAnim: {
     curve: THREE.QuadraticBezierCurve3;
@@ -175,6 +177,7 @@ export class OverworldMapRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#8ec6c8');
     this.scene.fog = new THREE.FogExp2('#8ec6c8', 0.0055);
+    this.disposeEnv = attachStudioSoftboxEnvironment(this.renderer, this.scene, 0.3);
 
     this.camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.2, 120);
     this.textures = new CraftTextureLibrary();
@@ -357,6 +360,10 @@ export class OverworldMapRenderer {
   }
 
   private rebuildMap(snap: OverworldSnapshot): void {
+    this.leaderRig?.dispose();
+    this.leaderRig = null;
+    this.bossRig?.dispose();
+    this.bossRig = null;
     this.clearGroup(this.worldGroup);
     this.clearGroup(this.trailGroup);
     this.clearGroup(this.previewPathGroup);
@@ -367,8 +374,6 @@ export class OverworldMapRenderer {
     this.pickMeshes = [];
     this.weatherMotes = [];
     this.animatedToys = [];
-    this.leaderRig = null;
-    this.bossRig = null;
     this.previewPathSig = '';
 
     // Bright Scandinavian craft studio seasonal backdrop (harmonizing with our physical corrugated cardboard boards!)
@@ -1206,8 +1211,13 @@ export class OverworldMapRenderer {
       }
     }
 
-    // Animate Leader Pawn (multi-step hop OR cheerful idle bob!)
+    // Animate Leader Pawn (multi-step hop OR cheerful idle bob — stepped ~14 FPS for 3D clay GLBs!)
+    const stopT = Math.floor(this.elapsed * 14) / 14;
     if (this.leaderRig) {
+      if (this.leaderRig.is3dModel) {
+        this.leaderRig.flipGroup.rotation.y = 0.36;
+        this.leaderRig.update3d(dt);
+      }
       if (this.leaderHopAnim) {
         const t = Math.min(1, (now - this.leaderHopAnim.startMs) / this.leaderHopAnim.durationMs);
         const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -1217,13 +1227,19 @@ export class OverworldMapRenderer {
           this.leaderHopAnim.resolve();
         }
       } else {
-        this.leaderRig.tiltGroup.position.y = Math.abs(Math.sin(this.elapsed * 3.8)) * 0.08;
-        this.leaderRig.tiltGroup.rotation.z = Math.sin(this.elapsed * 1.9) * 0.04;
+        const animT = this.leaderRig.is3dModel ? stopT : this.elapsed;
+        this.leaderRig.tiltGroup.position.y = Math.abs(Math.sin(animT * 3.8)) * 0.08;
+        this.leaderRig.tiltGroup.rotation.z = Math.sin(animT * 1.9) * 0.04;
       }
     }
 
     if (this.bossRig) {
-      this.bossRig.tiltGroup.position.y = Math.abs(Math.sin(this.elapsed * 2.6 + 1.2)) * 0.06;
+      if (this.bossRig.is3dModel) {
+        this.bossRig.flipGroup.rotation.y = -0.36;
+        this.bossRig.update3d(dt);
+      }
+      const bAnimT = this.bossRig.is3dModel ? stopT : this.elapsed;
+      this.bossRig.tiltGroup.position.y = Math.abs(Math.sin(bAnimT * 2.6 + 1.2)) * 0.06;
     }
 
     for (const tickToy of this.animatedToys) {
@@ -1262,12 +1278,17 @@ export class OverworldMapRenderer {
       tex.dispose();
     }
     this.boardTextures.clear();
+    this.leaderRig?.dispose();
+    this.leaderRig = null;
+    this.bossRig?.dispose();
+    this.bossRig = null;
     this.clearGroup(this.worldGroup);
     this.clearGroup(this.trailGroup);
     this.clearGroup(this.previewPathGroup);
     this.clearGroup(this.nodeGroup);
     this.clearGroup(this.standeeGroup);
     this.clearGroup(this.weatherGroup);
+    this.disposeEnv();
     this.textures.dispose();
     this.renderer.dispose();
   }

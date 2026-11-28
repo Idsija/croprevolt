@@ -1,0 +1,9 @@
+{
+  "_default": {
+    "yawDeg": 0,
+    "scale": 1.0,
+    "yOffset": 0,
+    "minRoughness": 0.62,
+    "maxMetalness": 0.22
+  }
+}

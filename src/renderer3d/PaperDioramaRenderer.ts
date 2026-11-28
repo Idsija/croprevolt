@@ -29,6 +29,7 @@ import { roundRect } from '../renderer/particles';
 import { sfx } from '../renderer/sfx';
 import { TacticalCameraController } from './cameraController';
 import { getTileSurfaceY, PaperDioramaWorld } from './diorama';
+import { attachStudioSoftboxEnvironment } from './glbModels';
 import { TacticalOverlaySystem3D, type ProjectedSightlineTarget } from './tacticalOverlays';
 import {
   CraftTextureLibrary,
@@ -245,6 +246,7 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
   private plankGeo = new THREE.BoxGeometry(0.28, 0.055, 0.09);
   private dropletGeo = new THREE.SphereGeometry(0.065, 6, 6);
   private ringFxGeo = new THREE.RingGeometry(0.36, 0.52, 24);
+  private disposeEnv: () => void = () => {};
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -271,6 +273,7 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#8ac4c7');
     this.scene.fog = new THREE.FogExp2('#8ac4c7', 0.008);
+    this.disposeEnv = attachStudioSoftboxEnvironment(this.renderer, this.scene, 0.3);
 
     this.cameraCtrl = new TacticalCameraController(
       1.6,
@@ -2117,17 +2120,38 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
         1 + sq * 0.4
       );
 
-      // 5. Camera-Aligned Billboard + Paper Mario 180° Flip Turn
-      entry.rig.root.rotation.y = camYaw;
-      const defaultFacing = SPRITE_DEFAULT_FACING[u.visualKind] ?? 'right';
-      const shouldFlip = u.facing !== defaultFacing;
-      entry.rig.targetFlipYaw = shouldFlip ? Math.PI : 0;
-      entry.rig.currentFlipYaw = THREE.MathUtils.lerp(
-        entry.rig.currentFlipYaw,
-        entry.rig.targetFlipYaw,
-        1 - Math.exp(-dt * 14)
-      );
-      entry.rig.flipGroup.rotation.y = entry.rig.currentFlipYaw + extraSpinY;
+      // 5. Camera-Aligned Billboard + Paper Mario 180° Flip Turn (or true 3D facing & ~14 FPS stop-motion claymation!)
+      if (entry.rig.is3dModel) {
+        entry.rig.root.rotation.y = 0;
+        const target3dYaw = u.facing === 'right' ? 0.54 : -0.54;
+        entry.rig.targetFlipYaw = target3dYaw;
+        entry.rig.currentFlipYaw = THREE.MathUtils.lerp(
+          entry.rig.currentFlipYaw,
+          entry.rig.targetFlipYaw,
+          1 - Math.exp(-dt * 12)
+        );
+        entry.rig.flipGroup.rotation.y = entry.rig.currentFlipYaw + extraSpinY;
+
+        // Stepped ~14 FPS stop-motion claymation squash & stretch feel on real 3D clay figurines
+        const stopT = Math.floor(this.elapsedTotal * 14) / 14;
+        const stopBreath = Math.sin(stopT * 3.1 + u.pos.x * 1.3 + u.pos.y * 0.9) * 0.024;
+        const sx = 1 + sq * 0.65 + coverSpreadX - airStretch * 0.45 - stopBreath * 0.6;
+        const sy = Math.max(0.7, 1 - sq - lowHpPantY - coverSquashY + airStretch + actionStretchY + stopBreath);
+        const sz = 1 + sq * 0.65 + coverSpreadX - airStretch * 0.45 - stopBreath * 0.6;
+        entry.rig.tiltGroup.scale.set(sx, sy, sz);
+        entry.rig.update3d(dt);
+      } else {
+        entry.rig.root.rotation.y = camYaw;
+        const defaultFacing = SPRITE_DEFAULT_FACING[u.visualKind] ?? 'right';
+        const shouldFlip = u.facing !== defaultFacing;
+        entry.rig.targetFlipYaw = shouldFlip ? Math.PI : 0;
+        entry.rig.currentFlipYaw = THREE.MathUtils.lerp(
+          entry.rig.currentFlipYaw,
+          entry.rig.targetFlipYaw,
+          1 - Math.exp(-dt * 14)
+        );
+        entry.rig.flipGroup.rotation.y = entry.rig.currentFlipYaw + extraSpinY;
+      }
 
       // 5B. Live Visually Equipped 3D Paper Mario Weapon Prop Sync & Animation!
       const ew = entry.rig.equippedWeapon;
@@ -2308,6 +2332,11 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
       const tintHex = isDone ? '#b5a892' : '#ffffff';
       entry.rig.frontMat.color.set(tintHex);
       entry.rig.backMat.color.set(isDone ? '#b5a892' : '#fffaf0');
+      entry.rig.syncVisualState(
+        entry.rig.frontMat.emissive,
+        entry.rig.frontMat.emissiveIntensity,
+        tintHex
+      );
 
       // 9. Pedestal Glowing Ring State (including Local Co-Op Player Ownership Rings!)
       const coopOwner =
@@ -3053,6 +3082,7 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
     this.dropletGeo.dispose();
     this.ringFxGeo.dispose();
 
+    this.disposeEnv();
     this.overlays.dispose();
     this.world.dispose();
     this.textures.dispose();

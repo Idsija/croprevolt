@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { BoardTheme, TerrainType } from '../engine/types';
 import { createEquippedWeaponRig, type EquippedWeaponPropRig } from './weaponProps';
+import {
+  hasClayGlbModel,
+  loadClayGlbInstance,
+  type ClayGlbMountHandle,
+} from './glbModels';
 
 export const UNIT_WORLD_HEIGHTS: Record<string, number> = {
   potato: 1.05,
@@ -1763,6 +1768,14 @@ export interface PaperStandeeRig {
   height: number;
   currentSpriteKey: string;
   setSpriteKey: (spriteKey: string) => void;
+  /** True once a real sculpted 3D .glb clay figurine from public/models/ is mounted on this rig. */
+  readonly is3dModel: boolean;
+  /** Container group holding the mounted 3D .glb clay figurine inside flipGroup. */
+  glbMount: THREE.Group;
+  /** Advances optional embedded AnimationMixer clips on a 3D .glb figurine. */
+  update3d: (dt: number) => void;
+  /** Syncs battle hit-flash / frost / enraged / selected emissive + turn-done dimming onto 3D .glb materials. */
+  syncVisualState: (emissive: THREE.Color, emissiveIntensity: number, tintHex: string) => void;
   currentFlipYaw: number;
   targetFlipYaw: number;
   dispose: () => void;
@@ -2151,6 +2164,43 @@ export function createPaperStandeeRig(
   }
   root.add(enragedAura);
 
+  // Optional sculpted 3D .glb clay figurine mount (auto-loaded when public/models/<visualKind>.glb exists!)
+  const glbMount = new THREE.Group();
+  flipGroup.add(glbMount);
+  let glbHandle: ClayGlbMountHandle | null = null;
+  let rigDisposed = false;
+  let lastVisualState: { emissive: THREE.Color; intensity: number; tintHex: string } | null = null;
+
+  if (hasClayGlbModel(visualKind)) {
+    void loadClayGlbInstance(visualKind, height, baseHeight, isBoss).then((handle) => {
+      if (!handle) return;
+      if (rigDisposed) {
+        handle.dispose();
+        return;
+      }
+      glbHandle = handle;
+      glbMount.add(handle.group);
+      cardStack.visible = false;
+
+      // Give equipped papercraft weapons extra lateral/forward clearance around volumetric 3D clay torsos
+      if (equippedWeapon) {
+        const wOff = handle.override.weaponOffset;
+        equippedWeapon.root.position.set(
+          baseRadius * 1.12 + (wOff?.[0] ?? 0),
+          baseHeight + height * 0.45 + (wOff?.[1] ?? 0),
+          0.16 + (wOff?.[2] ?? 0)
+        );
+      }
+      if (lastVisualState) {
+        handle.applyVisualState(
+          lastVisualState.emissive,
+          lastVisualState.intensity,
+          lastVisualState.tintHex
+        );
+      }
+    });
+  }
+
   let currentSpriteKey = visualKind;
   const setSpriteKey = (spriteKey: string) => {
     if (spriteKey === currentSpriteKey) return;
@@ -2167,7 +2217,29 @@ export function createPaperStandeeRig(
     applyAspect(pair.aspect);
   };
 
+  const update3d = (dt: number) => {
+    glbHandle?.update(dt);
+  };
+
+  const syncVisualState = (emissive: THREE.Color, emissiveIntensity: number, tintHex: string) => {
+    if (!lastVisualState) {
+      lastVisualState = { emissive: emissive.clone(), intensity: emissiveIntensity, tintHex };
+    } else {
+      lastVisualState.emissive.copy(emissive);
+      lastVisualState.intensity = emissiveIntensity;
+      lastVisualState.tintHex = tintHex;
+    }
+    glbHandle?.applyVisualState(emissive, emissiveIntensity, tintHex);
+  };
+
   const dispose = () => {
+    rigDisposed = true;
+    if (glbHandle) {
+      glbMount.remove(glbHandle.group);
+      glbHandle.dispose();
+      glbHandle = null;
+    }
+    flipGroup.remove(glbMount);
     equippedWeapon?.dispose();
     baseGeo.dispose();
     baseMat.dispose();
@@ -2217,6 +2289,12 @@ export function createPaperStandeeRig(
       return currentSpriteKey;
     },
     setSpriteKey,
+    get is3dModel() {
+      return glbHandle !== null;
+    },
+    glbMount,
+    update3d,
+    syncVisualState,
     currentFlipYaw: 0,
     targetFlipYaw: 0,
     dispose,
