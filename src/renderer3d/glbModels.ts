@@ -82,7 +82,10 @@ function loadGltfTemplate(visualKind: string): Promise<GLTF | null> {
     pending = new Promise<GLTF | null>((resolve) => {
       getLoader().load(
         url,
-        (gltf) => resolve(gltf),
+        (gltf) => {
+          console.info(`[CropRevolt 3D] Loaded clay GLB: ${url}`);
+          resolve(gltf);
+        },
         undefined,
         (err) => {
           console.warn(`[CropRevolt 3D] Failed to load clay model ${url}:`, err);
@@ -316,3 +319,6 @@ function installClayDebugGlobal(): void {
     },
   };
 }
+
+installClayDebugGlobal();
+

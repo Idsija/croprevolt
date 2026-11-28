@@ -464,10 +464,10 @@ export class TitleBackdropRenderer {
       boss?: boolean;
       weapon?: 'blaster' | 'bow' | 'duster' | 'hammer' | 'sniper' | 'mortar';
     }> = [
-      { kind: 'cow', team: 'player', x: -1.18, y: 0, z: 0.0, weapon: 'hammer' },
-      { kind: 'pea', team: 'player', x: -2.36, y: 0, z: 0.92, weapon: 'bow' },
-      { kind: 'lemon', team: 'player', x: -3.5, y: 0, z: -0.82, weapon: 'mortar' },
-      { kind: 'rooster', team: 'player', x: -3.5, y: 0, z: 0.45, weapon: 'duster' },
+      { kind: 'cow', team: 'player', x: -3.45, y: 0, z: 1.52, weapon: 'hammer' },
+      { kind: 'pea', team: 'player', x: -2.85, y: 0, z: 0.25, weapon: 'bow' },
+      { kind: 'lemon', team: 'player', x: -3.65, y: 0, z: -0.95, weapon: 'mortar' },
+      { kind: 'rooster', team: 'player', x: -4.35, y: 0, z: 0.35, weapon: 'duster' },
       { kind: 'barrow', team: 'enemy', x: 2.36, y: 0.52, z: -0.02 },
       { kind: 'digger', team: 'enemy', x: 1.38, y: 0, z: 1.18 },
       { kind: 'scarecrow', team: 'enemy', x: 3.55, y: 0.52, z: -1.1, boss: true },

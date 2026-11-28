@@ -12,7 +12,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RAW_DIR="$ROOT_DIR/raw_models"
 OUT_DIR="$ROOT_DIR/public/models"
-SIMPLIFY_RATIO="${SIMPLIFY_RATIO:-0.08}"
+SIMPLIFY_RATIO="${SIMPLIFY_RATIO:-0.025}"
 TEXTURE_SIZE="${TEXTURE_SIZE:-1024}"
 
 if ! command -v gltf-transform >/dev/null 2>&1; then
@@ -57,6 +57,7 @@ for src in "${FILES[@]}"; do
     --simplify-ratio "$SIMPLIFY_RATIO" \
     --texture-compress webp \
     --texture-size "$TEXTURE_SIZE"
+  ls -lh "$src" "$dst"
   COUNT=$((COUNT + 1))
 done
 
