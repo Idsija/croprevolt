@@ -207,17 +207,47 @@ export type TreeFoliageVariant =
   | 'autumn_gold'
   | 'winter_pine';
 
+/**
+ * All character, pose, and boss sprite keys that ship with pixel-registered 3D pop-out
+ * depth layers in /sprites/layers/<key>_mid.png and /sprites/layers/<key>_pop.png.
+ */
+const HAS_POPUP_LAYERS = new Set<string>([
+  'cow', 'cow_action', 'cow_cover',
+  'pea', 'pea_action', 'pea_cover',
+  'lemon', 'lemon_action', 'lemon_cover',
+  'rooster', 'rooster_action', 'rooster_cover',
+  'duck', 'carrot', 'potato', 'blackberry', 'corn', 'chili',
+  'lettuce', 'strawberry', 'mushroom', 'pumpkin', 'blueberry',
+  'pig', 'sheep', 'goat', 'owl',
+  'pitchfork', 'barrow', 'digger', 'digger_heavy', 'trimmer',
+  'sprayer', 'beekeeper', 'mower', 'blower', 'sapper',
+  'kettlebot', 'snowplow', 'frostblower',
+  'scarecrow', 'scarecrow_enraged',
+  'tractor', 'tractor_enraged',
+  'harvester', 'harvester_enraged',
+  'frostboss', 'frostboss_enraged',
+]);
+
+export function hasPopupDepthLayers(spriteKey: string): boolean {
+  return HAS_POPUP_LAYERS.has(spriteKey);
+}
+
 export class CraftTextureLibrary {
   private disposed = false;
   private textures: THREE.Texture[] = [];
   private spriteTextures = new Map<string, THREE.Texture>();
   private spriteBackTextures = new Map<string, THREE.Texture>();
+  private spriteMidTextures = new Map<string, THREE.Texture>();
+  private spritePopTextures = new Map<string, THREE.Texture>();
+  private spriteMidBackTextures = new Map<string, THREE.Texture>();
+  private spritePopBackTextures = new Map<string, THREE.Texture>();
   private spriteAspects = new Map<string, number>();
   private spriteListeners = new Map<string, Array<(aspect: number) => void>>();
   private terrainTextures = new Map<string, THREE.Texture>();
   private foliageTextures = new Map<string, THREE.Texture>();
   private hillTextures = new Map<string, THREE.Texture>();
   private cliffTextures = new Map<string, THREE.Texture>();
+  private stackedSlabTextures = new Map<string, THREE.Texture>();
   private loader = new THREE.TextureLoader();
 
   public readonly paperBump: THREE.Texture;
@@ -456,11 +486,70 @@ export class CraftTextureLibrary {
     return tex;
   }
 
+  public getSpriteDepthLayers(
+    spriteKey: string
+  ): {
+    mid: THREE.Texture;
+    pop: THREE.Texture;
+    midBack: THREE.Texture;
+    popBack: THREE.Texture;
+  } | null {
+    if (!hasPopupDepthLayers(spriteKey)) return null;
+    let mid = this.spriteMidTextures.get(spriteKey);
+    let pop = this.spritePopTextures.get(spriteKey);
+    let midBack = this.spriteMidBackTextures.get(spriteKey);
+    let popBack = this.spritePopBackTextures.get(spriteKey);
+    if (!mid || !pop || !midBack || !popBack) {
+      const midUrl = `/sprites/layers/${spriteKey}_mid.png`;
+      const popUrl = `/sprites/layers/${spriteKey}_pop.png`;
+
+      mid = this.loader.load(midUrl);
+      mid.colorSpace = THREE.SRGBColorSpace;
+      mid.anisotropy = 4;
+      mid.minFilter = THREE.LinearMipmapLinearFilter;
+      mid.magFilter = THREE.LinearFilter;
+
+      pop = this.loader.load(popUrl);
+      pop.colorSpace = THREE.SRGBColorSpace;
+      pop.anisotropy = 4;
+      pop.minFilter = THREE.LinearMipmapLinearFilter;
+      pop.magFilter = THREE.LinearFilter;
+
+      midBack = this.loader.load(midUrl);
+      midBack.colorSpace = THREE.SRGBColorSpace;
+      midBack.wrapS = THREE.RepeatWrapping;
+      midBack.repeat.set(-1, 1);
+      midBack.offset.set(1, 0);
+      midBack.anisotropy = 4;
+
+      popBack = this.loader.load(popUrl);
+      popBack.colorSpace = THREE.SRGBColorSpace;
+      popBack.wrapS = THREE.RepeatWrapping;
+      popBack.repeat.set(-1, 1);
+      popBack.offset.set(1, 0);
+      popBack.anisotropy = 4;
+
+      this.spriteMidTextures.set(spriteKey, this.track(mid));
+      this.spritePopTextures.set(spriteKey, this.track(pop));
+      this.spriteMidBackTextures.set(spriteKey, this.track(midBack));
+      this.spritePopBackTextures.set(spriteKey, this.track(popBack));
+    }
+    return { mid, pop, midBack, popBack };
+  }
+
   public getCliffSideTexture(theme: BoardTheme): THREE.Texture {
     const cached = this.cliffTextures.get(theme);
     if (cached) return cached;
     const tex = this.track(this.buildCliffSideTexture(theme));
     this.cliffTextures.set(theme, tex);
+    return tex;
+  }
+
+  public getStackedSlabTexture(theme: BoardTheme): THREE.Texture {
+    const cached = this.stackedSlabTextures.get(theme);
+    if (cached) return cached;
+    const tex = this.track(this.buildStackedSlabTexture(theme));
+    this.stackedSlabTextures.set(theme, tex);
     return tex;
   }
 
@@ -552,66 +641,66 @@ export class CraftTextureLibrary {
     const isGreenhouse = theme === 'greenhouse';
     const isWinter = theme === 'winter';
 
-    // Crisp mid-century color-blocked matte construction paper squares (harmonizing with approved 1+4 mockups!)
+    // Rich Mid-Century color-blocked matte construction paper squares (matching Proposal 05 / 1+4!)
     let base = isWinter
       ? checker
-        ? '#edf4f8'
-        : '#dfe9f1'
+        ? '#e8f1f6'
+        : '#d3e3ec'
       : isAutumn
         ? checker
-          ? '#dfb254'
-          : '#d2a146'
+          ? '#e2ad42'
+          : '#cf9532'
         : isGreenhouse
           ? checker
-            ? '#94c082'
-            : '#86b475'
+            ? '#79b269'
+            : '#55915a'
           : checker
-            ? '#91b67f'
-            : '#7ea873';
+            ? '#8eb073'
+            : '#4d825e';
 
     if (terrain === 'soil') {
       base = isWinter
         ? checker
-          ? '#a3978c'
-          : '#95897e'
+          ? '#b8a898'
+          : '#a89684'
         : isAutumn
           ? checker
-            ? '#cc7848'
-            : '#be6c3e'
+            ? '#cb6935'
+            : '#b85b2b'
           : checker
-            ? '#d9ba62'
-            : '#ccac54';
-    } else if (terrain === 'mud') base = checker ? '#8a684d' : '#7d5d43';
-    else if (terrain === 'compost') base = checker ? '#6f553c' : '#634a33';
-    else if (terrain === 'gate') base = checker ? '#f2cf68' : '#e4be52';
+            ? '#e3b848'
+            : '#d4a63a';
+    } else if (terrain === 'mud') base = checker ? '#8c6443' : '#7b5537';
+    else if (terrain === 'compost') base = checker ? '#694e34' : '#5b422a';
+    else if (terrain === 'gate') base = checker ? '#f5cf58' : '#e6bc42';
     else if (terrain === 'barn_floor') {
       base = isWinter
         ? checker
-          ? '#c7b9ac'
-          : '#b9aba0'
+          ? '#c7b8a8'
+          : '#b9a896'
         : isGreenhouse
           ? checker
-            ? '#d9a476'
-            : '#cd9668'
+            ? '#dc9e6a'
+            : '#ce8f5c'
           : isAutumn
             ? checker
-              ? '#c97e52'
-              : '#bc7146'
+              ? '#ca7a48'
+              : '#bc6d3c'
             : checker
-              ? '#cfa472'
-              : '#c39765';
+              ? '#d4a66a'
+              : '#c5955a';
     } else if (terrain === 'sunbeam') {
-      base = checker ? '#f6e28b' : '#ebd473';
+      base = checker ? '#f8e37c' : '#edd466';
     } else if (terrain === 'water') {
-      base = isWinter ? (checker ? '#5297b2' : '#488ca6') : checker ? '#4dbcc3' : '#42afb7';
+      base = isWinter ? (checker ? '#58bdd6' : '#4ab0ca') : checker ? '#23ced4' : '#1bc0c7';
     } else if (terrain === 'ice') {
-      base = checker ? '#b8e8f8' : '#a3ddf2';
+      base = checker ? '#b8ecfb' : '#a0e0f5';
     } else if (terrain === 'bridge') {
-      base = checker ? '#cf9f68' : '#c3925c';
+      base = checker ? '#d4a46c' : '#c7955d';
     } else if (terrain === 'lava') {
-      base = checker ? '#d64c24' : '#c23f1b';
+      base = checker ? '#df4b20' : '#c93c16';
     } else if (terrain === 'ramp') {
-      base = checker ? '#cfa26b' : '#c1945d';
+      base = checker ? '#d3a56e' : '#c5965f';
     } else if (terrain === 'burrow') {
       base = checker ? '#9c7852' : '#8e6b47';
     }
@@ -883,21 +972,20 @@ export class CraftTextureLibrary {
       ctx.fill();
     }
 
-    // Crisp subtle mitered cardstock tile edge (NO heavy brown ink cartoon borders!)
+    // Crisp dark knife-cut construction-paper tile seam (exact Mid-Century diorama cut-paper look!)
     ctx.strokeStyle =
       terrain === 'lava'
-        ? 'rgba(255, 198, 92, 0.45)'
+        ? 'rgba(255, 198, 92, 0.48)'
         : terrain === 'water' || terrain === 'ice'
-          ? 'rgba(224, 252, 255, 0.45)'
-          : 'rgba(66, 48, 28, 0.14)';
-    ctx.lineWidth = 3;
+          ? 'rgba(220, 252, 255, 0.22)'
+          : 'rgba(42, 30, 16, 0.26)';
+    ctx.lineWidth = terrain === 'water' ? 2 : 3.5;
     ctx.strokeRect(1.5, 1.5, s - 3, s - 3);
-    ctx.strokeStyle =
-      terrain === 'water' || terrain === 'ice'
-        ? 'rgba(242, 254, 255, 0.45)'
-        : 'rgba(255, 252, 240, 0.26)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(5, 5, s - 10, s - 10);
+    if (terrain !== 'water') {
+      ctx.strokeStyle = 'rgba(255, 252, 238, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(4.5, 4.5, s - 9, s - 9);
+    }
 
     return finalizeTexture(canvas);
   }
@@ -910,53 +998,137 @@ export class CraftTextureLibrary {
     const isGreenhouse = theme === 'greenhouse';
     const isWinter = theme === 'winter';
 
-    // Authentic 3-ply stacked fluted corrugated-cardboard elevation risers (matching our 1+4 dioramas!)
-    ctx.fillStyle = isWinter ? '#cbbba4' : '#d2a876';
+    // Authentic folded raw kraft-cardboard carton pedestal walls (matching Proposal 05 / 1+4 mockup!)
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, isWinter ? '#cbbca8' : '#c69d6d');
+    grad.addColorStop(0.55, isWinter ? '#beae98' : '#b88d5d');
+    grad.addColorStop(1, isWinter ? '#a89782' : '#9f7548');
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // 3 stacked corrugated cardboard strata layers
-    const layerBounds: Array<[number, number]> = [
-      [34, 96],
-      [110, 172],
-      [186, 244],
-    ];
-    const flutes = 16;
-    const step = w / flutes;
-    for (let li = 0; li < layerBounds.length; li++) {
-      const [y0, y1] = layerBounds[li];
-      const bh = y1 - y0;
-      const darkShift = li * 10;
-      for (let i = 0; i < flutes; i++) {
-        const x = i * step;
-        const g = ctx.createLinearGradient(x, 0, x + step, 0);
-        g.addColorStop(0, `rgb(${Math.max(48, 92 - darkShift)}, ${Math.max(30, 58 - darkShift)}, ${Math.max(16, 30 - darkShift)})`);
-        g.addColorStop(0.28, `rgb(${194 - darkShift}, ${152 - darkShift}, ${102 - darkShift})`);
-        g.addColorStop(0.56, `rgb(${222 - darkShift}, ${184 - darkShift}, ${134 - darkShift})`);
-        g.addColorStop(0.84, `rgb(${Math.max(54, 108 - darkShift)}, ${Math.max(36, 70 - darkShift)}, ${Math.max(20, 36 - darkShift)})`);
-        g.addColorStop(1, `rgb(${Math.max(48, 92 - darkShift)}, ${Math.max(30, 58 - darkShift)}, ${Math.max(16, 30 - darkShift)})`);
-        ctx.fillStyle = g;
-        ctx.fillRect(x, y0, step + 0.5, bh);
-      }
-
-      // Warm kraft liner strip separating corrugated tiers
-      ctx.fillStyle = li === 0 ? '#dfc092' : li === 1 ? '#d2ad7b' : '#c49b68';
-      ctx.fillRect(0, y1, w, 14);
-      ctx.fillStyle = 'rgba(66, 38, 16, 0.42)';
-      ctx.fillRect(0, y0 - 2, w, 2.5);
-      ctx.fillRect(0, y1, w, 2.5);
+    // Subtle whisper of hidden interior corrugation ribs under the smooth kraft carton liner
+    for (let x = 0; x < w; x += 12) {
+      ctx.fillStyle = 'rgba(255, 238, 210, 0.055)';
+      ctx.fillRect(x, 28, 5, h - 28);
+      ctx.fillStyle = 'rgba(62, 36, 14, 0.045)';
+      ctx.fillRect(x + 6, 28, 4, h - 28);
     }
 
-    // Crisp flat-cut matte construction-paper top cap lip matching the season cardstock!
-    const capColor = isWinter ? '#edf4f8' : isAutumn ? '#d9aa4e' : isGreenhouse ? '#8dba7b' : '#8cb37a';
-    ctx.fillStyle = capColor;
-    ctx.fillRect(0, 0, w, 24);
-    ctx.fillStyle = '#e5c699';
-    ctx.fillRect(0, 24, w, 10);
-    ctx.fillStyle = 'rgba(62, 38, 18, 0.28)';
-    ctx.fillRect(0, 23, w, 2.5);
+    // Crisp vertical folded-carton panel seams & folded tab creases!
+    const seamPositions = [4, 128, 252];
+    for (const sx of seamPositions) {
+      ctx.fillStyle = 'rgba(54, 30, 12, 0.42)';
+      ctx.fillRect(sx - 2, 26, 3.5, h - 26);
+      ctx.fillStyle = 'rgba(255, 240, 215, 0.22)';
+      ctx.fillRect(sx + 2, 26, 2.5, h - 26);
+    }
 
-    paintPaperGrain(ctx, w, h, 8821, 0.06);
+    // Slight vertical box-tab crease notch near center top (signature folded-carton craft touch!)
+    ctx.fillStyle = 'rgba(56, 32, 12, 0.22)';
+    ctx.fillRect(126, 26, 6, 84);
+    ctx.fillStyle = 'rgba(255, 244, 224, 0.16)';
+    ctx.fillRect(132, 26, 3, 84);
+
+    // Thin exposed corrugated cut edge right beneath the glued seasonal top paper cap
+    ctx.fillStyle = '#7e552d';
+    ctx.fillRect(0, 18, w, 12);
+    for (let x = 0; x < w; x += 10) {
+      ctx.fillStyle = '#d7b282';
+      ctx.fillRect(x + 2, 20, 5, 8);
+    }
+    ctx.fillStyle = 'rgba(48, 28, 12, 0.42)';
+    ctx.fillRect(0, 30, w, 3);
+
+    // Glued seasonal matte construction-paper top lip overhang
+    const capColor = isWinter ? '#e8f1f6' : isAutumn ? '#e2ad42' : isGreenhouse ? '#79b269' : '#588c63';
+    ctx.fillStyle = capColor;
+    ctx.fillRect(0, 0, w, 17);
+    ctx.fillStyle = 'rgba(42, 28, 14, 0.34)';
+    ctx.fillRect(0, 17, w, 2.5);
+
+    // Subtle bottom contact darkening where carton box rests on lower terrace
+    const botShadow = ctx.createLinearGradient(0, h - 24, 0, h);
+    botShadow.addColorStop(0, 'rgba(46, 26, 10, 0)');
+    botShadow.addColorStop(1, 'rgba(46, 26, 10, 0.28)');
+    ctx.fillStyle = botShadow;
+    ctx.fillRect(0, h - 24, w, 24);
+
+    paintPaperGrain(ctx, w, h, 8821, 0.065);
     return finalizeTexture(canvas);
+  }
+
+  private buildStackedSlabTexture(theme: BoardTheme = 'spring'): THREE.CanvasTexture {
+    // Signature 7-ply alternating stacked construction-paper & corrugated-cardboard base slab!
+    const w = 256;
+    const h = 128;
+    const { canvas, ctx } = makeCanvas(w, h);
+    const isAutumn = theme === 'autumn';
+    const isGreenhouse = theme === 'greenhouse';
+    const isWinter = theme === 'winter';
+
+    const plies: Array<{ h: number; color: string; corrugated?: boolean }> = isWinter
+      ? [
+          { h: 14, color: '#e4eef4' },
+          { h: 16, color: '#c49d72', corrugated: true },
+          { h: 13, color: '#9ab9c9' },
+          { h: 16, color: '#b78e62', corrugated: true },
+          { h: 13, color: '#d7e5ee' },
+          { h: 16, color: '#c0986c', corrugated: true },
+          { h: 14, color: '#4f7a6c' },
+          { h: 26, color: '#a87d50', corrugated: true },
+        ]
+      : isAutumn
+        ? [
+            { h: 14, color: '#dfa940' },
+            { h: 16, color: '#c69864', corrugated: true },
+            { h: 13, color: '#c96834' },
+            { h: 16, color: '#b88956', corrugated: true },
+            { h: 13, color: '#e8d5a8' },
+            { h: 16, color: '#c29460', corrugated: true },
+            { h: 14, color: '#5f7646' },
+            { h: 26, color: '#a67746', corrugated: true },
+          ]
+        : [
+            { h: 14, color: isGreenhouse ? '#6ea65e' : '#528761' },
+            { h: 16, color: '#c99e6b', corrugated: true },
+            { h: 13, color: '#8ab072' },
+            { h: 16, color: '#bc8f5c', corrugated: true },
+            { h: 13, color: '#e2ba52' },
+            { h: 16, color: '#c59864', corrugated: true },
+            { h: 14, color: '#3f7352' },
+            { h: 26, color: '#ad7f4e', corrugated: true },
+          ];
+
+    let curY = 0;
+    const flutes = 26;
+    const step = w / flutes;
+    for (const ply of plies) {
+      if (ply.corrugated) {
+        for (let i = 0; i < flutes; i++) {
+          const x = i * step;
+          const g = ctx.createLinearGradient(x, 0, x + step, 0);
+          g.addColorStop(0, '#5a381a');
+          g.addColorStop(0.3, ply.color);
+          g.addColorStop(0.58, '#e3c08f');
+          g.addColorStop(0.86, '#6e4521');
+          g.addColorStop(1, '#5a381a');
+          ctx.fillStyle = g;
+          ctx.fillRect(x, curY, step + 0.5, ply.h);
+        }
+      } else {
+        ctx.fillStyle = ply.color;
+        ctx.fillRect(0, curY, w, ply.h);
+      }
+      // Knife-cut dark separation groove + bright paper-edge rim between stacked plies!
+      ctx.fillStyle = 'rgba(42, 24, 10, 0.55)';
+      ctx.fillRect(0, curY + ply.h - 2, w, 2);
+      ctx.fillStyle = 'rgba(255, 248, 228, 0.22)';
+      ctx.fillRect(0, curY, w, 1.5);
+      curY += ply.h;
+    }
+
+    paintPaperGrain(ctx, w, h, 6161, 0.05);
+    return finalizeTexture(canvas, { repeat: [4, 1] });
   }
 
   private buildCrateTexture(damaged: boolean): THREE.CanvasTexture {
@@ -1774,7 +1946,9 @@ export interface PaperStandeeRig {
   glbMount: THREE.Group;
   /** Advances optional embedded AnimationMixer clips on a 3D .glb figurine. */
   update3d: (dt: number) => void;
-  /** Syncs battle hit-flash / frost / enraged / selected emissive + turn-done dimming onto 3D .glb materials. */
+  /** Drives 12 FPS stop-motion micro-bob & wiggle on the foam-mounted foreground paper pop-out layer. */
+  updatePopupMotion: (elapsed: number, phaseSeed: number, isAction?: boolean) => void;
+  /** Syncs battle hit-flash / frost / enraged / selected emissive + turn-done dimming onto 3D .glb & pop-up layers. */
   syncVisualState: (emissive: THREE.Color, emissiveIntensity: number, tintHex: string) => void;
   currentFlipYaw: number;
   targetFlipYaw: number;
@@ -1782,12 +1956,14 @@ export interface PaperStandeeRig {
 }
 
 /**
- * Builds a genuine Paper Mario 3D thick cardstock standee:
- * - Front watercolor sprite plane + 3 inner kraft-cardstock thickness slices + mirrored back plane
- * - Visually equipped 3D Paper Mario die-cut weapon prop mounted right onto player heroes!
- * - Dynamic variant sprite swapper (_hit / _lowhp / _enraged) with zero texture leaks
- * - Universal 3D paper-craft status effect overlays (Burn, Rooted, Acid, Feared, Shield, Boosted, Overwatch, Frost, Low-HP, Boss Phase 2 Aura)
- * - Slotted wooden/cardboard pedestal base with Promotion Tier trim (Ripe Bronze / Heirloom Gold) & animated selection ring
+ * Builds a true 4-layer 2.5D Shadowbox Pop-Up Cut-Paper Figurine:
+ * - Slotted round corrugated-cardboard coin base with exposed wavy kraft flutes & team cardstock collar
+ * - Layer 0: Multi-ply corrugated kraft backing stack (5 physical cardboard thickness slices)
+ * - Layer 1: Full die-cut warm-cream cardstock outline cutout
+ * - Layer 2A: Raised colored construction-paper body inset cleanly inside the cream die-cut frame + drop shadow
+ * - Layer 2B: Foam-mounted floating pop-out centerpiece (googly eyes, snout, comb, beak, beard, hat) with
+ *             visible EVA foam-tape spacers, cast drop shadow, and independent 12 FPS stop-motion wiggle!
+ * - Layer 3: Equipped 3D layered papercraft weapon mounted out front
  */
 export function createPaperStandeeRig(
   visualKind: string,
@@ -1803,42 +1979,57 @@ export function createPaperStandeeRig(
 
   const height = UNIT_WORLD_HEIGHTS[visualKind] ?? 1.12;
   const { front, back, aspect } = textures.getSpriteTexturePair(visualKind);
+  const initialDepthLayers = textures.getSpriteDepthLayers(visualKind);
 
-  // Thin team-color painted collar rim underneath the natural pale birch coin!
-  const baseRadius = isBoss ? 0.56 : 0.41;
-  const baseHeight = 0.09;
-  const baseGeo = new THREE.CylinderGeometry(baseRadius * 1.0, baseRadius * 1.04, 0.036, 28);
-  const baseColor = isBoss ? '#e5ae32' : team === 'player' ? '#58ad58' : '#d65240';
+  // Thin team-color construction-paper collar rim underneath the corrugated cardboard coin base!
+  const baseRadius = isBoss ? 0.56 : 0.42;
+  const baseHeight = 0.095;
+  const baseGeo = new THREE.CylinderGeometry(baseRadius * 1.02, baseRadius * 1.06, 0.032, 28);
+  const baseColor = isBoss ? '#e5ae32' : team === 'player' ? '#4fa857' : '#d65240';
   const baseMat = new THREE.MeshStandardMaterial({
     map: textures.woodTokenMap,
     color: new THREE.Color(baseColor),
-    roughness: 0.74,
-    metalness: 0.04,
+    roughness: 0.82,
+    metalness: 0.02,
   });
   const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-  baseMesh.position.y = 0.018;
+  baseMesh.position.y = 0.016;
   baseMesh.castShadow = true;
   baseMesh.receiveShadow = true;
   root.add(baseMesh);
 
-  // Natural pale Scandinavian lathe-turned birch wood coin base (matching our 1+5 clay figurines!)
-  const innerDiscGeo = new THREE.CylinderGeometry(baseRadius * 0.94, baseRadius * 0.97, 0.062, 28);
+  // Die-cut corrugated kraft-cardboard round coin base (exposed wavy flutes on rim + kraft top + center slot!)
+  const innerDiscGeo = new THREE.CylinderGeometry(baseRadius * 0.96, baseRadius * 0.98, 0.064, 28);
+  const innerDiscSideMat = new THREE.MeshStandardMaterial({
+    map: textures.corrugatedMap,
+    bumpMap: textures.corrugatedBump,
+    bumpScale: 0.03,
+    color: '#d8b280',
+    roughness: 0.9,
+  });
   const innerDiscMat = new THREE.MeshStandardMaterial({
     map: textures.woodTokenMap,
-    color: '#f5e4c6',
-    roughness: 0.76,
-    metalness: 0.02,
+    color: '#dec092',
+    roughness: 0.86,
+    metalness: 0.01,
     bumpMap: textures.paperBump,
-    bumpScale: 0.008,
+    bumpScale: 0.012,
   });
-  const innerDisc = new THREE.Mesh(innerDiscGeo, innerDiscMat);
+  const innerDisc = new THREE.Mesh(innerDiscGeo, [innerDiscSideMat, innerDiscMat, innerDiscMat]);
   innerDisc.position.y = 0.062;
   innerDisc.castShadow = true;
   innerDisc.receiveShadow = true;
   root.add(innerDisc);
 
+  // Crisp dark cardboard tab-slot cut into the coin base where the standee plugs in!
+  const slotGeo = new THREE.BoxGeometry(baseRadius * 1.15, 0.012, 0.095);
+  const slotMat = new THREE.MeshStandardMaterial({ color: '#5c3c1e', roughness: 0.95 });
+  const slotMesh = new THREE.Mesh(slotGeo, slotMat);
+  slotMesh.position.set(0, baseHeight - 0.002, -0.015);
+  root.add(slotMesh);
+
   // Promotion Tier Pedestal Collar Ring (hidden for seedling; Bronze for ripe; shimmering Gold for heirloom!)
-  const promoTrimGeo = new THREE.TorusGeometry(baseRadius * 0.97, 0.028, 8, 28);
+  const promoTrimGeo = new THREE.TorusGeometry(baseRadius * 0.99, 0.028, 8, 28);
   promoTrimGeo.rotateX(Math.PI / 2);
   const promoTrimMat = new THREE.MeshStandardMaterial({
     color: '#e5b242',
@@ -1853,10 +2044,10 @@ export function createPaperStandeeRig(
   root.add(promoTrimMesh);
 
   // Glowing tactical selection / dash / attack floor ring around base
-  const ringGeo = new THREE.RingGeometry(baseRadius * 1.08, baseRadius * 1.3, 32);
+  const ringGeo = new THREE.RingGeometry(baseRadius * 1.08, baseRadius * 1.32, 32);
   ringGeo.rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({
-    color: '#ffe066',
+    color: '#6cfaf0',
     transparent: true,
     opacity: 0,
     side: THREE.DoubleSide,
@@ -1866,37 +2057,47 @@ export function createPaperStandeeRig(
   ringMesh.position.y = 0.022;
   root.add(ringMesh);
 
-  // Sculpted Matte Clay & Wood Toy Figurine Card-Stack (with soft matte finish & subtle warm edge core)
+  // ===== 4-Layer Physical Shadowbox Pop-Up Cut-Paper Stack =====
   const planeGeo = new THREE.PlaneGeometry(1, 1);
 
   const frontMat = new THREE.MeshStandardMaterial({
     map: front,
     alphaTest: 0.42,
-    roughness: 0.72,
-    metalness: 0.02,
+    roughness: 0.84,
+    metalness: 0.01,
     side: THREE.FrontSide,
     bumpMap: textures.paperBump,
-    bumpScale: 0.004,
+    bumpScale: 0.008,
   });
 
   const backMat = new THREE.MeshStandardMaterial({
     map: back,
-    color: new THREE.Color('#fffcf5'),
+    color: new THREE.Color('#e8d4b4'),
     alphaTest: 0.42,
-    roughness: 0.74,
-    metalness: 0.02,
+    roughness: 0.88,
+    metalness: 0.01,
     side: THREE.FrontSide,
-    bumpMap: textures.paperBump,
-    bumpScale: 0.004,
+    bumpMap: textures.corrugatedBump,
+    bumpScale: 0.014,
   });
 
+  // Exposed kraft corrugated cardboard backing slices (alternating light kraft & dark flute tone!)
   const coreMat = new THREE.MeshStandardMaterial({
     map: front,
-    color: new THREE.Color('#dfd0bc'),
-    emissive: new THREE.Color('#3a2c1e'),
-    emissiveIntensity: 0.1,
+    color: new THREE.Color('#cca472'),
+    emissive: new THREE.Color('#3b2814'),
+    emissiveIntensity: 0.14,
     alphaTest: 0.42,
-    roughness: 0.9,
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const coreDarkMat = new THREE.MeshStandardMaterial({
+    map: front,
+    color: new THREE.Color('#8e6236'),
+    emissive: new THREE.Color('#28180a'),
+    emissiveIntensity: 0.12,
+    alphaTest: 0.42,
+    roughness: 0.94,
     side: THREE.DoubleSide,
   });
 
@@ -1910,26 +2111,176 @@ export function createPaperStandeeRig(
   const cardStack = new THREE.Group();
   cardStack.position.y = baseHeight + height * 0.485;
 
+  // Layer 1 (z = 0): Full warm-cream die-cut cardstock cutout
   const frontMesh = new THREE.Mesh(planeGeo, frontMat);
-  frontMesh.position.z = 0.02;
+  frontMesh.position.z = 0.0;
   frontMesh.castShadow = true;
   frontMesh.receiveShadow = true;
   frontMesh.customDepthMaterial = depthMat;
   cardStack.add(frontMesh);
 
-  // Inner subtle sculpted silhouette thickness slices for tactile camera orbit & paper-flip depth
-  for (const zOff of [0.01, 0, -0.01]) {
-    const slice = new THREE.Mesh(planeGeo, coreMat);
-    slice.position.z = zOff;
+  // Layer 0 (z = -0.012..-0.056): 5-ply corrugated kraft cardboard backing thickness stack!
+  const backingSlices: Array<{ z: number; dark: boolean }> = [
+    { z: -0.011, dark: false },
+    { z: -0.022, dark: true },
+    { z: -0.033, dark: false },
+    { z: -0.044, dark: true },
+    { z: -0.055, dark: false },
+  ];
+  for (const sl of backingSlices) {
+    const slice = new THREE.Mesh(planeGeo, sl.dark ? coreDarkMat : coreMat);
+    slice.position.z = sl.z;
     cardStack.add(slice);
   }
 
   const backMesh = new THREE.Mesh(planeGeo, backMat);
-  backMesh.position.z = -0.02;
+  backMesh.position.z = -0.062;
   backMesh.rotation.y = Math.PI;
   backMesh.castShadow = false;
   backMesh.receiveShadow = true;
   cardStack.add(backMesh);
+
+  // Layer 2A (z = +0.046): Raised colored construction-paper body inset inside cream border + drop shadow!
+  const midMat = new THREE.MeshStandardMaterial({
+    map: initialDepthLayers?.mid ?? front,
+    alphaTest: 0.42,
+    roughness: 0.82,
+    metalness: 0.01,
+    side: THREE.FrontSide,
+    bumpMap: textures.paperBump,
+    bumpScale: 0.01,
+  });
+  const midShadowMat = new THREE.MeshBasicMaterial({
+    map: initialDepthLayers?.mid ?? front,
+    color: new THREE.Color('#1f140a'),
+    transparent: true,
+    opacity: 0.28,
+    alphaTest: 0.35,
+    depthWrite: false,
+  });
+  const midGroup = new THREE.Group();
+  let hasLayers = Boolean(initialDepthLayers);
+  midGroup.visible = hasLayers;
+  const midShadowMesh = new THREE.Mesh(planeGeo, midShadowMat);
+  midShadowMesh.position.set(0.018, -0.018, 0.022);
+  const midMesh = new THREE.Mesh(planeGeo, midMat);
+  midMesh.position.set(0, 0, 0.046);
+  midMesh.receiveShadow = true;
+  midGroup.add(midShadowMesh, midMesh);
+  cardStack.add(midGroup);
+
+  // Layer 2B (z = +0.105): Foam-mounted floating pop-out face/eyes/snout/comb/beard + white EVA foam spacers!
+  const popMat = new THREE.MeshStandardMaterial({
+    map: initialDepthLayers?.pop ?? front,
+    alphaTest: 0.42,
+    roughness: 0.78,
+    metalness: 0.01,
+    side: THREE.FrontSide,
+    bumpMap: textures.paperBump,
+    bumpScale: 0.01,
+  });
+  const popShadowMat = new THREE.MeshBasicMaterial({
+    map: initialDepthLayers?.pop ?? front,
+    color: new THREE.Color('#180e06'),
+    transparent: true,
+    opacity: 0.36,
+    alphaTest: 0.35,
+    depthWrite: false,
+  });
+  const popEdgeMat = new THREE.MeshStandardMaterial({
+    map: initialDepthLayers?.pop ?? front,
+    color: new THREE.Color('#ede2cc'),
+    alphaTest: 0.42,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const foamSpacerGeo = new THREE.BoxGeometry(0.11, 0.085, 0.052);
+  const foamSpacerMat = new THREE.MeshStandardMaterial({ color: '#f8f5ec', roughness: 0.95 });
+
+  const popGroup = new THREE.Group();
+  popGroup.visible = hasLayers;
+  const popShadowMesh = new THREE.Mesh(planeGeo, popShadowMat);
+  popShadowMesh.position.set(0.026, -0.026, 0.064);
+  const popEdgeSlice = new THREE.Mesh(planeGeo, popEdgeMat);
+  popEdgeSlice.position.set(0, 0, 0.094);
+  const popMesh = new THREE.Mesh(planeGeo, popMat);
+  popMesh.position.set(0, 0, 0.105);
+  popMesh.receiveShadow = true;
+  // Visible white EVA craft-foam tape spacer pad tucked behind the floating pop-out centerpiece!
+  const foamSpacer = new THREE.Mesh(foamSpacerGeo, foamSpacerMat);
+  foamSpacer.position.set(0, 0.08, 0.07);
+  popGroup.add(popShadowMesh, foamSpacer, popEdgeSlice, popMesh);
+  cardStack.add(popGroup);
+
+  // Mirrored rear shadowbox layers (shown seamlessly when unit flips 180° to face opposite direction!)
+  const backMidMat = new THREE.MeshStandardMaterial({
+    map: initialDepthLayers?.midBack ?? back,
+    alphaTest: 0.42,
+    roughness: 0.82,
+    metalness: 0.01,
+    side: THREE.FrontSide,
+    bumpMap: textures.paperBump,
+    bumpScale: 0.01,
+  });
+  const backMidShadowMat = new THREE.MeshBasicMaterial({
+    map: initialDepthLayers?.midBack ?? back,
+    color: new THREE.Color('#1f140a'),
+    transparent: true,
+    opacity: 0.28,
+    alphaTest: 0.35,
+    depthWrite: false,
+  });
+  const backMidGroup = new THREE.Group();
+  backMidGroup.position.z = -0.062;
+  backMidGroup.rotation.y = Math.PI;
+  backMidGroup.visible = false;
+  const backMidShadowMesh = new THREE.Mesh(planeGeo, backMidShadowMat);
+  backMidShadowMesh.position.set(0.018, -0.018, 0.022);
+  const backMidMesh = new THREE.Mesh(planeGeo, backMidMat);
+  backMidMesh.position.set(0, 0, 0.046);
+  backMidMesh.receiveShadow = true;
+  backMidGroup.add(backMidShadowMesh, backMidMesh);
+  cardStack.add(backMidGroup);
+
+  const backPopMat = new THREE.MeshStandardMaterial({
+    map: initialDepthLayers?.popBack ?? back,
+    alphaTest: 0.42,
+    roughness: 0.78,
+    metalness: 0.01,
+    side: THREE.FrontSide,
+    bumpMap: textures.paperBump,
+    bumpScale: 0.01,
+  });
+  const backPopShadowMat = new THREE.MeshBasicMaterial({
+    map: initialDepthLayers?.popBack ?? back,
+    color: new THREE.Color('#180e06'),
+    transparent: true,
+    opacity: 0.36,
+    alphaTest: 0.35,
+    depthWrite: false,
+  });
+  const backPopEdgeMat = new THREE.MeshStandardMaterial({
+    map: initialDepthLayers?.popBack ?? back,
+    color: new THREE.Color('#ede2cc'),
+    alphaTest: 0.42,
+    roughness: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const backPopGroup = new THREE.Group();
+  backPopGroup.position.z = -0.062;
+  backPopGroup.rotation.y = Math.PI;
+  backPopGroup.visible = false;
+  const backPopShadowMesh = new THREE.Mesh(planeGeo, backPopShadowMat);
+  backPopShadowMesh.position.set(0.026, -0.026, 0.064);
+  const backFoamSpacer = new THREE.Mesh(foamSpacerGeo, foamSpacerMat);
+  backFoamSpacer.position.set(0, 0.08, 0.07);
+  const backPopEdgeSlice = new THREE.Mesh(planeGeo, backPopEdgeMat);
+  backPopEdgeSlice.position.set(0, 0, 0.094);
+  const backPopMesh = new THREE.Mesh(planeGeo, backPopMat);
+  backPopMesh.position.set(0, 0, 0.105);
+  backPopMesh.receiveShadow = true;
+  backPopGroup.add(backPopShadowMesh, backFoamSpacer, backPopEdgeSlice, backPopMesh);
+  cardStack.add(backPopGroup);
 
   const applyAspect = (asp: number) => {
     const clamped = Math.max(0.55, Math.min(1.5, asp));
@@ -1940,11 +2291,11 @@ export function createPaperStandeeRig(
 
   flipGroup.add(cardStack);
 
-  // Visually Equipped 3D Papercraft & Corrugated-Cardboard Weapon Prop mounted beside every playable hero!
+  // Layer 3: Visually Equipped 3D Papercraft & Corrugated-Cardboard Weapon Prop mounted out front!
   let equippedWeapon: EquippedWeaponPropRig | undefined;
   if (team === 'player' && visualKind !== 'seed_cart') {
     equippedWeapon = createEquippedWeaponRig('blaster', 1);
-    equippedWeapon.root.position.set(baseRadius * 0.96, baseHeight + height * 0.44, 0.085);
+    equippedWeapon.root.position.set(baseRadius * 0.98, baseHeight + height * 0.44, 0.155);
     flipGroup.add(equippedWeapon.root);
   }
 
@@ -2164,14 +2515,18 @@ export function createPaperStandeeRig(
   }
   root.add(enragedAura);
 
-  // Optional sculpted 3D .glb clay figurine mount (auto-loaded when public/models/<visualKind>.glb exists!)
+  // Optional sculpted 3D .glb clay figurine mount (opt-in via ?clay3d=1 so Proposal 05 4-layer cut-paper standees render by default!)
   const glbMount = new THREE.Group();
   flipGroup.add(glbMount);
   let glbHandle: ClayGlbMountHandle | null = null;
   let rigDisposed = false;
   let lastVisualState: { emissive: THREE.Color; intensity: number; tintHex: string } | null = null;
 
-  if (hasClayGlbModel(visualKind)) {
+  const useClay3d =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('clay3d') === '1';
+
+  if (useClay3d && hasClayGlbModel(visualKind)) {
     void loadClayGlbInstance(visualKind, height, baseHeight, isBoss).then((handle) => {
       if (!handle) return;
       if (rigDisposed) {
@@ -2209,16 +2564,78 @@ export function createPaperStandeeRig(
     frontMat.map = pair.front;
     backMat.map = pair.back;
     coreMat.map = pair.front;
+    coreDarkMat.map = pair.front;
     depthMat.map = pair.front;
     frontMat.needsUpdate = true;
     backMat.needsUpdate = true;
     coreMat.needsUpdate = true;
+    coreDarkMat.needsUpdate = true;
     depthMat.needsUpdate = true;
+
+    const layers = textures.getSpriteDepthLayers(spriteKey);
+    hasLayers = Boolean(layers);
+    if (layers) {
+      const showBack = Math.cos(flipGroup.rotation.y) < 0;
+      midGroup.visible = !showBack;
+      popGroup.visible = !showBack;
+      backMidGroup.visible = showBack;
+      backPopGroup.visible = showBack;
+      midMat.map = layers.mid;
+      midShadowMat.map = layers.mid;
+      popMat.map = layers.pop;
+      popShadowMat.map = layers.pop;
+      popEdgeMat.map = layers.pop;
+      backMidMat.map = layers.midBack;
+      backMidShadowMat.map = layers.midBack;
+      backPopMat.map = layers.popBack;
+      backPopShadowMat.map = layers.popBack;
+      backPopEdgeMat.map = layers.popBack;
+      midMat.needsUpdate = true;
+      midShadowMat.needsUpdate = true;
+      popMat.needsUpdate = true;
+      popShadowMat.needsUpdate = true;
+      popEdgeMat.needsUpdate = true;
+      backMidMat.needsUpdate = true;
+      backMidShadowMat.needsUpdate = true;
+      backPopMat.needsUpdate = true;
+      backPopShadowMat.needsUpdate = true;
+      backPopEdgeMat.needsUpdate = true;
+    } else {
+      midGroup.visible = false;
+      popGroup.visible = false;
+      backMidGroup.visible = false;
+      backPopGroup.visible = false;
+    }
     applyAspect(pair.aspect);
   };
 
   const update3d = (dt: number) => {
     glbHandle?.update(dt);
+  };
+
+  const updatePopupMotion = (elapsed: number, phaseSeed: number, isAction = false) => {
+    if (!hasLayers) return;
+    const showBack = Math.cos(flipGroup.rotation.y) < 0;
+    midGroup.visible = !showBack;
+    popGroup.visible = !showBack;
+    backMidGroup.visible = showBack;
+    backPopGroup.visible = showBack;
+
+    // Snappy 12 FPS stop-motion paper-collage wiggle on the foam-mounted face/snout/eyes layer!
+    const stopT = Math.floor(elapsed * 12) / 12;
+    const amp = isAction ? 1.85 : 1.0;
+    const bobY = Math.sin(stopT * 4.2 + phaseSeed) * 0.011 * amp;
+    const tiltZ = Math.sin(stopT * 2.6 + phaseSeed * 1.3) * 0.024 * amp;
+    const popZ = isAction ? 0.02 : Math.sin(stopT * 3.4 + phaseSeed) * 0.006;
+    if (!showBack) {
+      popGroup.position.set(0, bobY, popZ);
+      popGroup.rotation.z = tiltZ;
+      midGroup.position.y = bobY * 0.45;
+    } else {
+      backPopGroup.position.set(0, bobY, -0.062 - popZ);
+      backPopGroup.rotation.z = -tiltZ;
+      backMidGroup.position.y = bobY * 0.45;
+    }
   };
 
   const syncVisualState = (emissive: THREE.Color, emissiveIntensity: number, tintHex: string) => {
@@ -2229,6 +2646,18 @@ export function createPaperStandeeRig(
       lastVisualState.intensity = emissiveIntensity;
       lastVisualState.tintHex = tintHex;
     }
+    midMat.emissive.copy(emissive);
+    midMat.emissiveIntensity = emissiveIntensity;
+    midMat.color.set(tintHex);
+    popMat.emissive.copy(emissive);
+    popMat.emissiveIntensity = emissiveIntensity;
+    popMat.color.set(tintHex);
+    backMidMat.emissive.copy(emissive);
+    backMidMat.emissiveIntensity = emissiveIntensity;
+    backMidMat.color.set(tintHex);
+    backPopMat.emissive.copy(emissive);
+    backPopMat.emissiveIntensity = emissiveIntensity;
+    backPopMat.color.set(tintHex);
     glbHandle?.applyVisualState(emissive, emissiveIntensity, tintHex);
   };
 
@@ -2246,14 +2675,30 @@ export function createPaperStandeeRig(
     promoTrimGeo.dispose();
     promoTrimMat.dispose();
     innerDiscGeo.dispose();
+    innerDiscSideMat.dispose();
     innerDiscMat.dispose();
+    slotGeo.dispose();
+    slotMat.dispose();
     ringGeo.dispose();
     ringMat.dispose();
     planeGeo.dispose();
     frontMat.dispose();
     backMat.dispose();
     coreMat.dispose();
+    coreDarkMat.dispose();
     depthMat.dispose();
+    midMat.dispose();
+    midShadowMat.dispose();
+    popMat.dispose();
+    popShadowMat.dispose();
+    popEdgeMat.dispose();
+    backMidMat.dispose();
+    backMidShadowMat.dispose();
+    backPopMat.dispose();
+    backPopShadowMat.dispose();
+    backPopEdgeMat.dispose();
+    foamSpacerGeo.dispose();
+    foamSpacerMat.dispose();
     for (const g of ownedGeos) g.dispose();
     for (const m of ownedMats) m.dispose();
   };
@@ -2294,6 +2739,7 @@ export function createPaperStandeeRig(
     },
     glbMount,
     update3d,
+    updatePopupMotion,
     syncVisualState,
     currentFlipYaw: 0,
     targetFlipYaw: 0,

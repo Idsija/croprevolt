@@ -272,7 +272,7 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#8ac4c7');
-    this.scene.fog = new THREE.FogExp2('#8ac4c7', 0.008);
+    this.scene.fog = new THREE.FogExp2('#8ac4c7', 0.0042);
     this.disposeEnv = attachStudioSoftboxEnvironment(this.renderer, this.scene, 0.3);
 
     this.cameraCtrl = new TacticalCameraController(
@@ -335,14 +335,14 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
     this.hemiLight = hemi;
     this.scene.add(hemi);
 
-    // Warm crisp daylight sun casting clean soft figurine & cardboard shadows!
+    // Warm crisp daylight sun casting clean soft figurine, cloud & cardboard shadows!
     const sun = new THREE.DirectionalLight(0xfff7e4, 1.58);
     sun.position.set(8.5, 15.5, 9.5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 2;
-    sun.shadow.camera.far = 52;
-    const d = 16;
+    sun.shadow.camera.far = 58;
+    const d = 18;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -2141,7 +2141,10 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
         entry.rig.tiltGroup.scale.set(sx, sy, sz);
         entry.rig.update3d(dt);
       } else {
-        entry.rig.root.rotation.y = camYaw;
+        // Subtle 3/4 diorama character angle so 4-layer shadowbox depth, foam spacers,
+        // drop shadows & 5-ply corrugated kraft edges shine immediately even before orbiting!
+        const depthBiasYaw = u.team === 'player' ? 0.22 : -0.22;
+        entry.rig.root.rotation.y = camYaw + depthBiasYaw;
         const defaultFacing = SPRITE_DEFAULT_FACING[u.visualKind] ?? 'right';
         const shouldFlip = u.facing !== defaultFacing;
         entry.rig.targetFlipYaw = shouldFlip ? Math.PI : 0;
@@ -2151,6 +2154,11 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
           1 - Math.exp(-dt * 14)
         );
         entry.rig.flipGroup.rotation.y = entry.rig.currentFlipYaw + extraSpinY;
+        entry.rig.updatePopupMotion(
+          this.elapsedTotal,
+          u.pos.x * 1.3 + u.pos.y * 0.9,
+          entry.actionPoseTimer > 0 || isAirborneAnim || isDashingAnim || isAimingHero
+        );
       }
 
       // 5B. Live Visually Equipped 3D Paper Mario Weapon Prop Sync & Animation!
@@ -2857,16 +2865,16 @@ export class PaperDioramaRenderer implements BattleRendererHandle {
       );
       const bgHex =
         b.theme === 'winter'
-          ? '#a8cce0'
+          ? '#b4d0e0'
           : b.theme === 'greenhouse'
-            ? '#94cfc4'
+            ? '#aed9cf'
             : b.theme === 'autumn'
-              ? '#e6cfa0'
-              : '#8ac4c7';
+              ? '#c4cab6'
+              : '#95cbc6';
       this.scene.background = new THREE.Color(bgHex);
       const fog = this.scene.fog as THREE.FogExp2;
       fog.color.set(bgHex);
-      fog.density = 0.0075;
+      fog.density = 0.0042;
 
       // Act-specific Mid-Century Craft Studio Daylight Lighting!
       if (this.sunLight && this.hemiLight && this.rimLight) {

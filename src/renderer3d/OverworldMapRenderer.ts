@@ -1211,12 +1211,15 @@ export class OverworldMapRenderer {
       }
     }
 
-    // Animate Leader Pawn (multi-step hop OR cheerful idle bob — stepped ~14 FPS for 3D clay GLBs!)
+    // Animate Leader Pawn (multi-step hop OR cheerful idle bob + 12 FPS shadowbox pop-up wiggle!)
     const stopT = Math.floor(this.elapsed * 14) / 14;
     if (this.leaderRig) {
       if (this.leaderRig.is3dModel) {
         this.leaderRig.flipGroup.rotation.y = 0.36;
         this.leaderRig.update3d(dt);
+      } else {
+        this.leaderRig.root.rotation.y = this.camYaw + 0.22;
+        this.leaderRig.updatePopupMotion(this.elapsed, 0.4, Boolean(this.leaderHopAnim));
       }
       if (this.leaderHopAnim) {
         const t = Math.min(1, (now - this.leaderHopAnim.startMs) / this.leaderHopAnim.durationMs);
@@ -1237,6 +1240,9 @@ export class OverworldMapRenderer {
       if (this.bossRig.is3dModel) {
         this.bossRig.flipGroup.rotation.y = -0.36;
         this.bossRig.update3d(dt);
+      } else {
+        this.bossRig.root.rotation.y = this.camYaw - 0.22;
+        this.bossRig.updatePopupMotion(this.elapsed, 2.1, false);
       }
       const bAnimT = this.bossRig.is3dModel ? stopT : this.elapsed;
       this.bossRig.tiltGroup.position.y = Math.abs(Math.sin(bAnimT * 2.6 + 1.2)) * 0.06;

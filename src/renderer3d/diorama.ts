@@ -26,23 +26,23 @@ export interface AnimatedDioramaPart {
   update: (time: number, dt: number) => void;
 }
 
-export const ELEVATION_STEP_3D = 0.52;
+export const ELEVATION_STEP_3D = 0.62;
 
 const TERRAIN_Y_OFFSET: Record<TerrainType, number> = {
   grass: 0,
-  soil: -0.016,
-  mud: -0.045,
-  compost: 0.032,
-  barn_floor: 0.016,
+  soil: -0.012,
+  mud: -0.042,
+  compost: 0.028,
+  barn_floor: 0.014,
   gate: 0.022,
   sunbeam: 0.01,
-  water: -0.105,
-  bridge: 0.055,
-  lava: -0.095,
-  ramp: 0.22,
+  water: -0.28,
+  bridge: 0.14,
+  lava: -0.24,
+  ramp: 0.26,
   burrow: 0.015,
   bounce_pad: 0.02,
-  ice: -0.025,
+  ice: -0.02,
 };
 
 export function getTerrainSurfaceY(terrain: TerrainType): number {
@@ -106,7 +106,7 @@ export class PaperDioramaWorld {
   }
 
   private buildDeskSurface(): void {
-    const deskGeo = new THREE.PlaneGeometry(84, 84);
+    const deskGeo = new THREE.PlaneGeometry(88, 88);
     deskGeo.rotateX(-Math.PI / 2);
     const deskMat = new THREE.MeshStandardMaterial({
       map: this.textures.woodDeskMap,
@@ -115,7 +115,7 @@ export class PaperDioramaWorld {
       metalness: 0.02,
     });
     const desk = new THREE.Mesh(deskGeo, deskMat);
-    desk.position.y = -0.78;
+    desk.position.y = -0.86;
     desk.receiveShadow = true;
     desk.name = 'wood_desk';
     this.root.add(desk);
@@ -145,77 +145,83 @@ export class PaperDioramaWorld {
 
     const boardW = battle.width * TILE_SIZE_3D;
     const boardH = battle.height * TILE_SIZE_3D;
-    const pad = 0.66;
-    const slabH = 0.62;
+    const pad = 0.04;
+    const slabH = 0.52;
 
-    // 1. Thick Stacked Fluted Corrugated Cardboard Diorama Slab!
-    const sideCorrMat = new THREE.MeshStandardMaterial({
-      map: this.textures.corrugatedMap,
+    // 1. Signature 7-Ply Stacked Multi-Layer Corrugated Cardboard & Paper Base Slab!
+    const stackedSlabMat = new THREE.MeshStandardMaterial({
+      map: this.textures.getStackedSlabTexture(theme),
       bumpMap: this.textures.corrugatedBump,
-      bumpScale: 0.055,
+      bumpScale: 0.045,
       roughness: 0.88,
-      metalness: 0.02,
+      metalness: 0.01,
     });
-    const topMatColor =
-      theme === 'winter'
-        ? '#d4e6f0'
-        : theme === 'autumn'
-          ? '#d6ad5e'
-          : theme === 'greenhouse'
-            ? '#8ab87c'
-            : '#8bb37c';
     const topSlabMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(topMatColor),
+      color: theme === 'winter' ? '#b8ccd8' : '#c69e6e',
       roughness: 0.9,
-      bumpMap: this.textures.paperBump,
-      bumpScale: 0.015,
+      metalness: 0.0,
     });
     const bottomSlabMat = new THREE.MeshStandardMaterial({
-      color: '#a3784a',
+      color: '#9c7143',
       roughness: 0.94,
     });
 
+    // Lower stacked 7-ply cardboard plinth supporting carved river troughs cleanly!
     const slabGeo = new THREE.BoxGeometry(boardW + pad, slabH, boardH + pad);
     const slab = compactMultiMaterialMesh(slabGeo, [
-      sideCorrMat,
-      sideCorrMat,
+      stackedSlabMat,
+      stackedSlabMat,
       topSlabMat,
       bottomSlabMat,
-      sideCorrMat,
-      sideCorrMat,
+      stackedSlabMat,
+      stackedSlabMat,
     ]);
-    slab.position.set(0, -slabH / 2 - 0.16, 0);
+    slab.position.set(0, -slabH / 2 - 0.34, 0);
     slab.castShadow = true;
     slab.receiveShadow = true;
-    addInkEdges(slab, 0x805a36, 0.24);
+    addInkEdges(slab, 0x5c3c1e, 0.26);
     this.boardGroup.add(slab);
 
-    // Warm kraft cardstock border lip framing the playable grid cleanly beneath recessed water/lava
-    const lipGeo = new THREE.BoxGeometry(boardW + 0.18, 0.04, boardH + 0.18);
-    const lipMat = new THREE.MeshStandardMaterial({
-      color: theme === 'winter' ? '#eef6fa' : '#e6cfa8',
-      roughness: 0.88,
-      bumpMap: this.textures.paperBump,
-      bumpScale: 0.01,
+    // Subtle thin bottom kraft corrugated mat pad grounding the stacked diorama onto the birch desk
+    const footPadGeo = new THREE.BoxGeometry(boardW + pad + 0.16, 0.04, boardH + pad + 0.16);
+    const footPadMat = new THREE.MeshStandardMaterial({
+      map: this.textures.corrugatedMap,
+      color: '#b88956',
+      roughness: 0.92,
     });
-    const lip = new THREE.Mesh(lipGeo, lipMat);
-    lip.position.set(0, -0.155, 0);
-    lip.receiveShadow = true;
-    addInkEdges(lip, 0x855f3a, 0.22);
-    this.boardGroup.add(lip);
+    const footPad = new THREE.Mesh(footPadGeo, footPadMat);
+    footPad.position.set(0, -0.84, 0);
+    footPad.receiveShadow = true;
+    this.boardGroup.add(footPad);
 
-    // 2. Individual 3D Terrain Tiles with Stacked Corrugated Cardboard Terraces, Ramps, Water, Bridges, Lava, Ice & Burrows!
-    const tileFootprint = TILE_SIZE_3D - 0.02;
-    const baseTileH = 0.14;
+    // 2. Individual 3D Terrain Tiles with Tall Folded-Carton Cliffs, 7-Ply Carved River Banks & Arched Corrugated Bridges!
+    const tileFootprint = TILE_SIZE_3D - 0.016;
+    const baseTileH = 0.34;
     const sideTileMat = new THREE.MeshStandardMaterial({
-      color: theme === 'winter' ? '#c8b8a2' : '#c99f6d',
-      roughness: 0.9,
+      map: this.textures.getStackedSlabTexture(theme),
+      bumpMap: this.textures.corrugatedBump,
+      bumpScale: 0.036,
+      roughness: 0.88,
     });
     const cliffSideMat = new THREE.MeshStandardMaterial({
       map: this.textures.getCliffSideTexture(theme),
-      bumpMap: this.textures.corrugatedBump,
-      bumpScale: 0.032,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.022,
       roughness: 0.88,
+    });
+    const cliffCapColor =
+      theme === 'winter'
+        ? '#e8f1f6'
+        : theme === 'autumn'
+          ? '#d9a43c'
+          : theme === 'greenhouse'
+            ? '#649e5d'
+            : '#4d825e';
+    const cliffCapMat = new THREE.MeshStandardMaterial({
+      color: cliffCapColor,
+      roughness: 0.88,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.01,
     });
 
     const waterSurfaces: Array<{ mesh: THREE.Mesh; baseY: number; phase: number }> = [];
@@ -250,12 +256,12 @@ export class PaperDioramaWorld {
           continue;
         }
 
-        // Standard or Elevated Stacked-Cardboard Terraced Block
+        // Standard (7-ply stacked side walls exposed at water canyons!) or Elevated Folded-Carton Cliff Block
         const tex = this.textures.getTerrainTexture(theme, tile.terrain, checker);
         const isIce = tile.terrain === 'ice';
         const topMat = new THREE.MeshStandardMaterial({
           map: tex,
-          roughness: isIce ? 0.12 : tile.terrain === 'mud' ? 0.34 : 0.86,
+          roughness: isIce ? 0.12 : tile.terrain === 'mud' ? 0.34 : 0.88,
           metalness: isIce ? 0.2 : tile.terrain === 'mud' ? 0.06 : 0.01,
           emissive: isIce ? new THREE.Color('#38a8db') : new THREE.Color('#000000'),
           emissiveIntensity: isIce ? 0.12 : 0,
@@ -263,7 +269,7 @@ export class PaperDioramaWorld {
           bumpScale: isIce ? 0.002 : tile.terrain === 'mud' ? 0.005 : 0.014,
         });
 
-        const bottomY = -0.14;
+        const bottomY = -0.34;
         const boxH = Math.max(baseTileH, surfaceY - bottomY);
         const geo = new THREE.BoxGeometry(tileFootprint, boxH, tileFootprint);
         const wallMat = elev > 0 ? cliffSideMat : sideTileMat;
@@ -281,7 +287,18 @@ export class PaperDioramaWorld {
         mesh.castShadow = elev > 0;
         mesh.userData.gridPos = { x, y };
         if (elev > 0) {
-          addInkEdges(mesh, 0x7c5834, 0.24);
+          addInkEdges(mesh, 0x5c3c1e, 0.34);
+          // Crisp slightly overhanging scissor-cut cardstock lip on top of folded-carton cliffs!
+          const cap = new THREE.Mesh(
+            new THREE.BoxGeometry(tileFootprint + 0.04, 0.036, tileFootprint + 0.04),
+            [cliffCapMat, cliffCapMat, topMat, cliffCapMat, cliffCapMat, cliffCapMat]
+          );
+          cap.position.set(wp.x, surfaceY - 0.016, wp.z);
+          cap.receiveShadow = true;
+          cap.castShadow = true;
+          cap.userData.gridPos = { x, y };
+          this.boardGroup.add(cap);
+          this.tilePickMeshes.push(cap);
         } else if (isIce) {
           addInkEdges(mesh, 0x9cecff, 0.36);
         }
@@ -342,10 +359,10 @@ export class PaperDioramaWorld {
     theme: BoardTheme,
     cliffSideMat: THREE.MeshStandardMaterial
   ): void {
-    const s = TILE_SIZE_3D - 0.022;
+    const s = TILE_SIZE_3D - 0.02;
     const lowY = elev * ELEVATION_STEP_3D;
     const rise = ELEVATION_STEP_3D;
-    const baseBottom = -0.14;
+    const baseBottom = -0.34;
 
     // Determine which cardinal direction climbs uphill (+1 elevation neighbor)
     const dirs = [
@@ -370,8 +387,8 @@ export class PaperDioramaWorld {
     rampGroup.position.set(wp.x, 0, wp.z);
     rampGroup.rotation.y = rotY;
 
-    // Solid base pedestal beneath ramp (from -0.14 up to lowY)
-    const baseH = Math.max(0.12, lowY - baseBottom);
+    // Solid folded-carton base pedestal beneath ramp
+    const baseH = Math.max(0.24, lowY - baseBottom);
     const baseMesh = new THREE.Mesh(
       new THREE.BoxGeometry(s, baseH, s),
       cliffSideMat
@@ -390,7 +407,6 @@ export class PaperDioramaWorld {
     shape.closePath();
 
     const wedgeGeo = new THREE.ExtrudeGeometry(shape, { depth: s, bevelEnabled: false });
-    // Center along X (extrude axis) and map shape's +X (high end) to local -Z (North)
     wedgeGeo.translate(0, 0, -s / 2);
     wedgeGeo.rotateY(Math.PI / 2);
 
@@ -399,10 +415,10 @@ export class PaperDioramaWorld {
     wedgeMesh.castShadow = true;
     wedgeMesh.receiveShadow = true;
     wedgeMesh.userData.gridPos = { x, y };
-    addInkEdges(wedgeMesh, 0x3e220f, 0.55);
+    addInkEdges(wedgeMesh, 0x563618, 0.36);
     rampGroup.add(wedgeMesh);
 
-    // Sloped timber tread top plate textured with upward-chevron ramp planks!
+    // Sloped ribbed corrugated-cardboard ramp tread with crisp cream chevron!
     const slopeLen = Math.hypot(s, rise);
     const slopeAngle = Math.atan2(rise, s);
     const topGeo = new THREE.PlaneGeometry(s * 0.96, slopeLen);
@@ -410,9 +426,9 @@ export class PaperDioramaWorld {
     const rampTex = this.textures.getTerrainTexture(theme, 'ramp', checker);
     const topMat = new THREE.MeshStandardMaterial({
       map: rampTex,
-      roughness: 0.85,
-      bumpMap: this.textures.paperBump,
-      bumpScale: 0.018,
+      roughness: 0.86,
+      bumpMap: this.textures.corrugatedBump,
+      bumpScale: 0.022,
     });
     const slopePlate = new THREE.Mesh(topGeo, topMat);
     slopePlate.position.set(0, lowY + rise * 0.5 + 0.01, 0);
@@ -434,53 +450,56 @@ export class PaperDioramaWorld {
     theme: BoardTheme,
     waterSurfaces: Array<{ mesh: THREE.Mesh; baseY: number; phase: number }>
   ): void {
-    const s = TILE_SIZE_3D - 0.015;
-    // Deep recessed aqua riverbed
+    const s = TILE_SIZE_3D + 0.01;
+    // Deep recessed aqua cardboard riverbed sitting inside the 7-ply canyon cutout!
     const bedMat = new THREE.MeshStandardMaterial({
-      color: '#195c78',
-      roughness: 0.9,
+      color: theme === 'winter' ? '#246f8a' : '#128996',
+      roughness: 0.45,
+      metalness: 0.08,
     });
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(s, 0.06, s), bedMat);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(s, 0.08, s), bedMat);
     bed.position.set(wp.x, surfaceY - 0.05, wp.z);
     bed.receiveShadow = true;
     bed.userData.gridPos = { x, y };
     this.boardGroup.add(bed);
     this.tilePickMeshes.push(bed);
 
-    // Shimmering animated Paper Mario water sheet
+    // High-gloss bright turquoise cellophane water sheet catching soft studio sky specular glints!
     const waterTex = this.textures.getTerrainTexture(theme, 'water', checker);
     const waterMat = new THREE.MeshStandardMaterial({
       map: waterTex,
-      roughness: 0.16,
+      color: theme === 'winter' ? '#8ce4f8' : '#3ee6ec',
+      roughness: 0.06,
       metalness: 0.14,
+      envMapIntensity: 1.45,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.94,
     });
     const surfGeo = new THREE.PlaneGeometry(s, s);
     surfGeo.rotateX(-Math.PI / 2);
     const surf = new THREE.Mesh(surfGeo, waterMat);
-    surf.position.set(wp.x, surfaceY + 0.01, wp.z);
+    surf.position.set(wp.x, surfaceY + 0.014, wp.z);
     surf.receiveShadow = true;
     surf.userData.gridPos = { x, y };
     this.boardGroup.add(surf);
-    waterSurfaces.push({ mesh: surf, baseY: surfaceY + 0.01, phase: x * 0.8 + y * 1.1 });
+    waterSurfaces.push({ mesh: surf, baseY: surfaceY + 0.014, phase: x * 0.8 + y * 1.1 });
 
-    // Cute floating paper lily pad on select water tiles!
+    // Cute cut-paper lily pad on select water tiles!
     if ((x * 5 + y * 11) % 3 === 0 && elev === 0) {
       const pad = new THREE.Group();
-      const padMat = new THREE.MeshStandardMaterial({ color: '#58a842', roughness: 0.8 });
+      const padMat = new THREE.MeshStandardMaterial({ color: '#4d9c48', roughness: 0.86 });
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.025, 10, 1, false, 0.35, Math.PI * 1.85), padMat);
       pad.add(disc);
       if ((x + y) % 2 === 0) {
         const flower = new THREE.Mesh(
           new THREE.ConeGeometry(0.08, 0.09, 6),
-          new THREE.MeshStandardMaterial({ color: '#ffb3c6', roughness: 0.7 })
+          new THREE.MeshStandardMaterial({ color: '#ff9ab5', roughness: 0.78 })
         );
         flower.position.set(0.03, 0.05, 0);
         flower.rotation.x = Math.PI;
         pad.add(flower);
       }
-      pad.position.set(wp.x + ((x % 2) * 0.2 - 0.1), surfaceY + 0.025, wp.z + ((y % 2) * 0.18 - 0.09));
+      pad.position.set(wp.x + ((x % 2) * 0.2 - 0.1), surfaceY + 0.03, wp.z + ((y % 2) * 0.18 - 0.09));
       pad.rotation.y = (x + y) * 1.1;
       this.sceneryGroup.add(pad);
     }
@@ -496,7 +515,7 @@ export class PaperDioramaWorld {
     theme: BoardTheme,
     lavaMats: Array<{ mat: THREE.MeshStandardMaterial; phase: number }>
   ): void {
-    const s = TILE_SIZE_3D - 0.015;
+    const s = TILE_SIZE_3D + 0.005;
     const lavaTex = this.textures.getTerrainTexture(theme, 'lava', checker);
     const lavaMat = new THREE.MeshStandardMaterial({
       map: lavaTex,
@@ -555,7 +574,7 @@ export class PaperDioramaWorld {
     waterSurfaces: Array<{ mesh: THREE.Mesh; baseY: number; phase: number }>,
     lavaMats: Array<{ mat: THREE.MeshStandardMaterial; phase: number }>
   ): void {
-    // 1. Check adjacent tiles so we place matching water OR lava underneath AND orient handrails properly!
+    // 1. Check adjacent tiles so we place matching carved glossy river OR lava underneath AND orient arch properly!
     const leftT = x > 0 ? battle.tiles[y][x - 1].terrain : null;
     const rightT = x + 1 < battle.width ? battle.tiles[y][x + 1].terrain : null;
     const upT = y > 0 ? battle.tiles[y - 1][x].terrain : null;
@@ -565,65 +584,96 @@ export class PaperDioramaWorld {
     const riverRunsHoriz =
       leftT === 'water' || rightT === 'water' || leftT === 'lava' || rightT === 'lava';
 
-    // Liquid basin directly beneath the suspended wooden bridge!
-    const liquidY = elev * ELEVATION_STEP_3D + (overLava ? -0.095 : -0.105);
+    // Carved turquoise cellophane river (or lava) directly beneath the arched cardboard bridge!
+    const liquidY = elev * ELEVATION_STEP_3D + (overLava ? -0.24 : -0.28);
     if (overLava) {
       this.buildLavaTile(x, y, elev, wp, liquidY, checker, theme, lavaMats);
     } else {
       this.buildWaterTile(x, y, elev, wp, liquidY, checker, theme, waterSurfaces);
     }
 
-    // 2. Folded Fluted Corrugated-Cardboard Bridge Deck + Low Kraft Side Guard Strips!
+    // 2. Signature Curved Arched Corrugated-Cardboard Strip Bridge (exact Proposal 05 / 1+4 craft look!)
     const bridgeGroup = new THREE.Group();
-    bridgeGroup.position.set(wp.x, surfaceY, wp.z);
-    if (!riverRunsHoriz) {
+    const baseY = elev * ELEVATION_STEP_3D;
+    bridgeGroup.position.set(wp.x, baseY, wp.z);
+    // Arch spans along local X by default; rotate 90° when player walks along Z (river runs horiz)
+    if (riverRunsHoriz) {
       bridgeGroup.rotation.y = Math.PI / 2;
     }
 
-    const deckW = TILE_SIZE_3D - 0.02;
-    const deckH = 0.09;
+    const span = TILE_SIZE_3D + 0.16;
+    const halfSpan = span / 2;
+    const width = TILE_SIZE_3D * 0.86;
+    const archRise = Math.max(0.14, surfaceY - baseY + 0.04);
+    const thickness = 0.085;
+
+    const archShape = new THREE.Shape();
+    const segs = 12;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const ax = -halfSpan + t * span;
+      const ay = Math.sin(t * Math.PI) * archRise;
+      if (i === 0) archShape.moveTo(ax, ay);
+      else archShape.lineTo(ax, ay);
+    }
+    for (let i = segs; i >= 0; i--) {
+      const t = i / segs;
+      const ax = -halfSpan + t * span;
+      const ay = Math.sin(t * Math.PI) * archRise - thickness;
+      archShape.lineTo(ax, ay);
+    }
+    archShape.closePath();
+
+    const archGeo = new THREE.ExtrudeGeometry(archShape, {
+      depth: width,
+      bevelEnabled: false,
+      curveSegments: 12,
+    });
+    archGeo.translate(0, 0, -width / 2);
+
     const bridgeTex = this.textures.getTerrainTexture(theme, 'bridge', checker);
-    const deckTopMat = new THREE.MeshStandardMaterial({
+    const archTopMat = new THREE.MeshStandardMaterial({
       map: bridgeTex,
-      roughness: 0.84,
+      color: overLava ? '#b8947c' : '#e0bb8a',
+      roughness: 0.86,
       bumpMap: this.textures.corrugatedBump,
-      bumpScale: 0.025,
+      bumpScale: 0.032,
     });
-    const kraftEdgeMat = new THREE.MeshStandardMaterial({
+    const archSideMat = new THREE.MeshStandardMaterial({
       map: this.textures.corrugatedMap,
-      color: overLava ? '#9c7c66' : '#d8b482',
-      roughness: 0.88,
+      color: overLava ? '#9c7862' : '#d2a672',
+      roughness: 0.9,
+      bumpMap: this.textures.corrugatedBump,
+      bumpScale: 0.04,
     });
 
-    const deck = compactMultiMaterialMesh(new THREE.BoxGeometry(deckW * 0.94, deckH, deckW), [
-      kraftEdgeMat,
-      kraftEdgeMat,
-      deckTopMat,
-      kraftEdgeMat,
-      kraftEdgeMat,
-      kraftEdgeMat,
-    ]);
-    deck.position.y = -deckH / 2;
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    deck.userData.gridPos = { x, y };
-    addInkEdges(deck, 0x7c5734, 0.28);
-    bridgeGroup.add(deck);
+    const archMesh = new THREE.Mesh(archGeo, [archSideMat, archTopMat]);
+    archMesh.castShadow = true;
+    archMesh.receiveShadow = true;
+    archMesh.userData.gridPos = { x, y };
+    addInkEdges(archMesh, 0x6b4520, 0.34, 28);
+    bridgeGroup.add(archMesh);
 
-    // Clean folded corrugated-cardboard low side parapet walls along X = ±deckW*0.45
-    const wallGeo = new THREE.BoxGeometry(0.06, 0.17, deckW);
-    for (const side of [-1, 1]) {
-      const rx = side * (deckW * 0.45);
-      const sideWall = new THREE.Mesh(wallGeo, kraftEdgeMat);
-      sideWall.position.set(rx, 0.085, 0);
-      sideWall.castShadow = true;
-      sideWall.receiveShadow = true;
-      addInkEdges(sideWall, 0x7a5430, 0.24);
-      bridgeGroup.add(sideWall);
+    // Subtle tactile corrugated transverse ribs crowning the top of the arched cardboard strip!
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: overLava ? '#946e56' : '#c79660',
+      roughness: 0.9,
+    });
+    for (let i = 1; i < 9; i++) {
+      const t = i / 9;
+      const rx = -halfSpan + t * span;
+      const ry = Math.sin(t * Math.PI) * archRise + 0.01;
+      const slope = Math.cos(t * Math.PI) * Math.PI * (archRise / span);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.022, width * 0.98), ribMat);
+      rib.position.set(rx, ry, 0);
+      rib.rotation.z = Math.atan(slope);
+      rib.castShadow = true;
+      rib.receiveShadow = true;
+      bridgeGroup.add(rib);
     }
 
     this.boardGroup.add(bridgeGroup);
-    this.tilePickMeshes.push(deck);
+    this.tilePickMeshes.push(archMesh);
   }
 
   private addBurrowPipeProp(
@@ -1187,135 +1237,206 @@ export class PaperDioramaWorld {
   }
 
   private buildPerimeterFences(boardW: number, boardH: number, theme: BoardTheme): void {
-    const woodMat = new THREE.MeshStandardMaterial({
-      map: this.textures.fenceWoodMap,
-      color:
-        theme === 'winter'
-          ? '#e8f4fa'
-          : theme === 'greenhouse'
-            ? '#d4e8cf'
-            : theme === 'autumn'
-              ? '#ebd2ab'
-              : '#fff6e0',
-      roughness: 0.84,
-      bumpMap: this.textures.paperBump,
-      bumpScale: 0.015,
-    });
-    const railMat = new THREE.MeshStandardMaterial({
-      map: this.textures.fenceWoodMap,
-      color: theme === 'winter' ? '#b8d1e0' : theme === 'greenhouse' ? '#aac7a4' : '#e0c496',
+    // Keep the signature 7-ply stacked cardboard board edges 100% unobstructed!
+    // Add crisp folded raw-kraft cardboard corner buttress wing-tabs + cheerful cut-paper flowers!
+    const cartonMat = new THREE.MeshStandardMaterial({
+      map: this.textures.getCliffSideTexture(theme),
       roughness: 0.88,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.018,
+    });
+    const capColor =
+      theme === 'winter'
+        ? '#e8f1f6'
+        : theme === 'autumn'
+          ? '#e2ad42'
+          : theme === 'greenhouse'
+            ? '#79b269'
+            : '#4d825e';
+    const capMat = new THREE.MeshStandardMaterial({
+      color: capColor,
+      roughness: 0.88,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.012,
     });
 
-    const postGeo = new THREE.BoxGeometry(0.1, 0.46, 0.055);
-    const picketCapGeo = new THREE.ConeGeometry(0.068, 0.1, 4);
-    picketCapGeo.rotateY(Math.PI / 4);
+    const halfW = boardW / 2 + 0.16;
+    const halfH = boardH / 2 + 0.16;
+    // Two asymmetric folded-carton side buttress ledges flanking left & right edges (like Proposal 05!)
+    const wingSpecs = [
+      { x: -halfW - 0.34, z: -boardH * 0.22, w: 0.68, h: 0.88, d: 2.2 },
+      { x: halfW + 0.34, z: boardH * 0.16, w: 0.68, h: 0.72, d: 1.85 },
+    ];
+    for (const ws of wingSpecs) {
+      const box = compactMultiMaterialMesh(new THREE.BoxGeometry(ws.w, ws.h, ws.d), [
+        cartonMat,
+        cartonMat,
+        capMat,
+        cartonMat,
+        cartonMat,
+        cartonMat,
+      ]);
+      box.position.set(ws.x, -0.84 + ws.h / 2, ws.z);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      addInkEdges(box, 0x5c3c1e, 0.34);
+      this.sceneryGroup.add(box);
+    }
 
-    const buildFenceRun = (length: number, x: number, z: number, rotY: number) => {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      g.rotation.y = rotY;
-      const rail1 = new THREE.Mesh(new THREE.BoxGeometry(length, 0.065, 0.045), railMat);
-      rail1.position.set(0, 0.16, 0);
-      const rail2 = new THREE.Mesh(new THREE.BoxGeometry(length, 0.065, 0.045), railMat);
-      rail2.position.set(0, 0.34, 0);
-      rail1.castShadow = true;
-      rail2.castShadow = true;
-      g.add(rail1, rail2);
+    // Small clusters of upright cut-paper tulips & daisies tucked along the rear corners!
+    if (theme !== 'winter') {
+      this.addPaperFlowerCluster(-halfW - 0.34, -0.84 + 0.88, -boardH * 0.22, theme, 4);
+      this.addPaperFlowerCluster(halfW + 0.34, -0.84 + 0.72, boardH * 0.16, theme, 3);
+    }
+    void halfH;
+  }
 
-      // One instanced mesh for all pickets and one for all caps: two draw calls per fence
-      // run instead of two per picket.
-      const posts = Math.max(3, Math.floor(length / 0.42));
-      const postMesh = new THREE.InstancedMesh(postGeo, woodMat, posts + 1);
-      const capMesh = new THREE.InstancedMesh(picketCapGeo, woodMat, posts + 1);
-      const m = new THREE.Matrix4();
-      for (let i = 0; i <= posts; i++) {
-        const px = -length / 2 + (i / posts) * length;
-        postMesh.setMatrixAt(i, m.makeTranslation(px, 0.23, 0.02));
-        capMesh.setMatrixAt(i, m.makeTranslation(px, 0.51, 0.02));
+  private addPaperFlowerCluster(
+    cx: number,
+    baseY: number,
+    cz: number,
+    theme: BoardTheme,
+    count = 5
+  ): void {
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#3f7c4a', roughness: 0.88 });
+    const palette =
+      theme === 'autumn'
+        ? ['#e05c2e', '#f2b830', '#c73a2c', '#f7e5a8']
+        : ['#e85b48', '#f5cb42', '#fff9e6', '#8c5ec7', '#4ea0d9'];
+    const cluster = new THREE.Group();
+    cluster.position.set(cx, baseY, cz);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / Math.max(1, count)) * Math.PI * 2 + 0.4;
+      const rad = 0.16 + (i % 2) * 0.14;
+      const fx = Math.cos(ang) * rad;
+      const fz = Math.sin(ang) * rad;
+      const h = 0.26 + (i % 3) * 0.08;
+
+      const fGroup = new THREE.Group();
+      fGroup.position.set(fx, 0, fz);
+      fGroup.rotation.y = (i - count / 2) * 0.25;
+
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(0.032, h, 0.018), stemMat);
+      stem.position.y = h / 2;
+      stem.castShadow = true;
+      fGroup.add(stem);
+
+      const leafL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.016), stemMat);
+      leafL.position.set(-0.06, h * 0.42, 0);
+      leafL.rotation.z = 0.45;
+      const leafR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.016), stemMat);
+      leafR.position.set(0.06, h * 0.36, 0);
+      leafR.rotation.z = -0.45;
+      fGroup.add(leafL, leafR);
+
+      const col = palette[i % palette.length];
+      const petalMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.84 });
+      if (i % 2 === 0) {
+        // Scissor-cut daisy medallion
+        const blossom = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.024, 8), petalMat);
+        blossom.rotation.x = Math.PI / 2;
+        blossom.position.y = h + 0.04;
+        blossom.castShadow = true;
+        const center = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.045, 0.032, 8),
+          new THREE.MeshStandardMaterial({ color: '#f5c736', roughness: 0.78 })
+        );
+        center.rotation.x = Math.PI / 2;
+        center.position.set(0, h + 0.04, 0.008);
+        fGroup.add(blossom, center);
+      } else {
+        // Folded cup tulip cutout
+        const tulip = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.16, 5), petalMat);
+        tulip.rotation.x = Math.PI;
+        tulip.position.y = h + 0.05;
+        tulip.scale.set(1, 1, 0.35);
+        tulip.castShadow = true;
+        fGroup.add(tulip);
       }
-      postMesh.castShadow = true;
-      g.add(postMesh, capMesh);
-      this.sceneryGroup.add(g);
-    };
+      cluster.add(fGroup);
+    }
 
-    const halfW = boardW / 2 + 0.24;
-    const halfH = boardH / 2 + 0.24;
-    // Left and right miniature picket fences
-    buildFenceRun(boardH + 0.1, -halfW, 0, Math.PI / 2);
-    buildFenceRun(boardH + 0.1, halfW, 0, -Math.PI / 2);
-    // North edge split fences (leaving center clear if gate exists)
-    buildFenceRun(boardW * 0.3, -boardW * 0.35, -halfH, 0);
-    buildFenceRun(boardW * 0.3, boardW * 0.35, -halfH, 0);
+    this.sceneryGroup.add(cluster);
   }
 
   private buildStageBackdrop(boardW: number, boardH: number, theme: BoardTheme): void {
-    const northZ = -boardH / 2 - 1.15;
+    const northZ = -boardH / 2 - 1.25;
 
-    // Staggered Hand-Painted Watercolor Cardboard Hills behind the garden!
-    const hillSpecs = [
-      { x: -boardW * 0.45, z: northZ - 1.1, r: 2.5, h: 1.55 },
-      { x: boardW * 0.38, z: northZ - 1.4, r: 2.8, h: 1.75 },
-      { x: 0.1, z: northZ - 2.3, r: 3.7, h: 2.3 },
-    ];
-
-    hillSpecs.forEach((hs, idx) => {
-      const hillShape = new THREE.Shape();
-      hillShape.absarc(0, 0, hs.r, 0, Math.PI, false);
-      hillShape.lineTo(-hs.r, 0);
-      const extrude = new THREE.ExtrudeGeometry(hillShape, {
-        depth: 0.16,
-        bevelEnabled: true,
-        bevelThickness: 0.035,
-        bevelSize: 0.035,
-        bevelSegments: 2,
-      });
-      // Normalize UVs across [0..1] so the painted hill meadow & wildflowers map cleanly!
-      const posAttr = extrude.attributes.position;
-      const uvAttr = extrude.attributes.uv;
-      for (let i = 0; i < posAttr.count; i++) {
-        const vx = posAttr.getX(i);
-        const vy = posAttr.getY(i);
-        uvAttr.setXY(i, (vx + hs.r) / (hs.r * 2), 1 - Math.max(0, Math.min(1, vy / hs.r)));
-      }
-      uvAttr.needsUpdate = true;
-
-      const hillMat = new THREE.MeshStandardMaterial({
-        map: this.textures.getHillBackdropTexture(theme, idx),
-        roughness: 0.88,
-        bumpMap: this.textures.paperBump,
-        bumpScale: 0.02,
-      });
-      const hill = new THREE.Mesh(extrude, hillMat);
-      hill.position.set(hs.x, -0.68, hs.z);
-      hill.scale.set(1, hs.h / hs.r, 1);
-      hill.castShadow = true;
-      hill.receiveShadow = true;
-      addInkEdges(hill, 0x7c6040, 0.16, 36);
-      this.sceneryGroup.add(hill);
+    // 1. Signature Pastel Matte Craft-Studio Backdrop Wall behind the pale birch desk!
+    const wallColor =
+      theme === 'winter'
+        ? '#b4d0e0'
+        : theme === 'autumn'
+          ? '#c4cab6'
+          : theme === 'greenhouse'
+            ? '#aed9cf'
+            : '#95cbc6';
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: wallColor,
+      roughness: 0.94,
+      metalness: 0.0,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.008,
     });
+    const wallZ = northZ - 3.6;
+    const backdropWall = new THREE.Mesh(new THREE.PlaneGeometry(66, 20), wallMat);
+    backdropWall.position.set(0, 7.6, wallZ);
+    backdropWall.receiveShadow = true;
+    this.sceneryGroup.add(backdropWall);
 
-    // Layered Mid-Century Cut-Paper Trees on Birch Dowels flanking the diorama!
+    // Subtle crisp birch-desk horizon seam strip where table meets studio wall
+    const seamStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(66, 0.06, 0.08),
+      new THREE.MeshStandardMaterial({ color: '#c4ab86', roughness: 0.9 })
+    );
+    seamStrip.position.set(0, -0.84, wallZ + 0.02);
+    this.sceneryGroup.add(seamStrip);
+
+    // 2. Double-Layered Scissor-Cut Matte Cream Paper Clouds floating in front of studio wall (casting real shadows!)
+    const cloudConfigs = [
+      { x: -boardW * 0.56, y: 3.15, z: wallZ + 0.36, s: 1.55 },
+      { x: -boardW * 0.32, y: 2.35, z: wallZ + 0.54, s: 1.02 },
+      { x: boardW * 0.52, y: 3.05, z: wallZ + 0.38, s: 1.48 },
+      { x: boardW * 0.28, y: 2.42, z: wallZ + 0.56, s: 0.96 },
+    ];
+    for (let i = 0; i < cloudConfigs.length; i++) {
+      const c = cloudConfigs[i];
+      const cloud = this.createPaperCloud(c.s);
+      cloud.position.set(c.x, c.y, c.z);
+      this.sceneryGroup.add(cloud);
+
+      const baseY = c.y;
+      const baseX = c.x;
+      this.animatedParts.push({
+        update: (time) => {
+          cloud.position.y = baseY + Math.sin(time * 0.85 + i * 1.8) * 0.08;
+          cloud.position.x = baseX + Math.sin(time * 0.35 + i * 1.3) * 0.18;
+        },
+      });
+    }
+
+    // 3. Layered Mid-Century Cut-Paper Trees on Birch Dowels flanking the diorama!
     const treePositions = [
-      { x: -boardW / 2 - 1.4, z: -boardH * 0.36, s: 1.12 },
-      { x: boardW / 2 + 1.42, z: -boardH * 0.3, s: 1.04 },
-      { x: -boardW / 2 - 1.52, z: boardH * 0.14, s: 0.94 },
-      { x: boardW / 2 + 1.5, z: boardH * 0.22, s: 1.0 },
+      { x: -boardW / 2 - 1.55, z: -boardH * 0.34, s: 1.1 },
+      { x: boardW / 2 + 1.55, z: -boardH * 0.28, s: 1.04 },
+      { x: -boardW / 2 - 1.65, z: boardH * 0.16, s: 0.92 },
+      { x: boardW / 2 + 1.65, z: boardH * 0.24, s: 0.98 },
     ];
     for (let i = 0; i < treePositions.length; i++) {
       const tp = treePositions[i];
-      this.addPaperTree(tp.x, -0.68, tp.z, tp.s, theme, i);
+      this.addPaperTree(tp.x, -0.86, tp.z, tp.s, theme, i);
     }
 
-    // Theme-specific Centerpiece Stage Prop behind row 0
+    // 4. Heroic Centerpiece: Corrugated Barn perched on a Tall Folded-Kraft Cardboard Cliff Plateau!
     if (theme === 'greenhouse') {
-      this.addGreenhouseArches(boardW, northZ + 0.55);
-      this.addMiniPumpkins(-boardW / 2 - 0.95, -0.68, -boardH * 0.06);
+      this.addGreenhouseArches(boardW, northZ + 0.45);
+      this.addMiniPumpkins(-boardW / 2 - 1.05, -0.86, -boardH * 0.06);
     } else if (theme === 'autumn') {
-      this.addMiniatureBarn(boardW * 0.36, -0.68, northZ - 0.15, true);
-      this.addMiniPumpkins(-boardW / 2 - 0.95, -0.68, -boardH * 0.08);
+      this.addMiniatureBarn(boardW * 0.26, -0.86, northZ - 0.55, true, theme);
+      this.addMiniPumpkins(-boardW / 2 - 1.05, -0.86, -boardH * 0.08);
     } else if (theme === 'winter') {
-      this.addMiniatureBarn(-boardW * 0.32, -0.68, northZ - 0.2, false);
+      this.addMiniatureBarn(-boardW * 0.16, -0.86, northZ - 0.55, false, theme);
       // Warm glowing hearth lanterns perched on wooden posts flanking the winter snow-field!
       const postMat = new THREE.MeshStandardMaterial({ map: this.textures.treeBarkMap, color: '#d8b688', roughness: 0.82 });
       const glowMat = new THREE.MeshStandardMaterial({
@@ -1327,16 +1448,16 @@ export class PaperDioramaWorld {
       const hearthLights: Array<{ light: THREE.PointLight; phase: number }> = [];
       for (const sx of [-1, 1]) {
         const lGroup = new THREE.Group();
-        lGroup.position.set(sx * (boardW / 2 + 0.85), -0.68, -boardH * 0.12);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.85, 0.14), postMat);
-        post.position.y = 0.92;
+        lGroup.position.set(sx * (boardW / 2 + 0.92), -0.86, -boardH * 0.12);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 0.14), postMat);
+        post.position.y = 0.98;
         post.castShadow = true;
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.1, 0.1), postMat);
-        arm.position.set(-sx * 0.18, 1.78, 0);
+        arm.position.set(-sx * 0.18, 1.84, 0);
         const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glowMat);
-        lantern.position.set(-sx * 0.32, 1.52, 0);
+        lantern.position.set(-sx * 0.32, 1.58, 0);
         const hearthLight = new THREE.PointLight(0xffa438, 3.6, 8.8, 1.45);
-        hearthLight.position.set(-sx * 0.32, 1.55, 0.12);
+        hearthLight.position.set(-sx * 0.32, 1.6, 0.12);
         lGroup.add(post, arm, lantern, hearthLight);
         hearthLights.push({ light: hearthLight, phase: sx > 0 ? 1.7 : 0.3 });
         this.sceneryGroup.add(lGroup);
@@ -1350,77 +1471,7 @@ export class PaperDioramaWorld {
         },
       });
     } else {
-      this.addMiniatureBarn(-boardW * 0.32, -0.68, northZ - 0.2, false);
-    }
-
-    // Cheerful Hanging Cut-Paper Sun / Winter Moon Medallion suspended on brass wire behind the hills!
-    const sunGroup = new THREE.Group();
-    const sunX = theme === 'autumn' ? -boardW * 0.38 : boardW * 0.42;
-    const sunY = 3.55;
-    const sunZ = northZ - 2.65;
-    sunGroup.position.set(sunX, sunY, sunZ);
-    const sunCoreMat = new THREE.MeshStandardMaterial({
-      color: theme === 'winter' ? '#f2faff' : theme === 'autumn' ? '#f2a444' : '#ffe36e',
-      emissive: theme === 'winter' ? '#8cc6eb' : theme === 'autumn' ? '#b35c14' : '#d49a18',
-      emissiveIntensity: 0.32,
-      roughness: 0.55,
-    });
-    const sunDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.1, 18), sunCoreMat);
-    sunDisc.rotation.x = Math.PI / 2;
-    sunGroup.add(sunDisc);
-    const rayGeo = new THREE.ConeGeometry(0.11, 0.28, 3);
-    const rayMat = new THREE.MeshStandardMaterial({
-      color: theme === 'winter' ? '#d4efff' : theme === 'autumn' ? '#f7c152' : '#fff08a',
-      emissive: theme === 'winter' ? '#68a8d4' : '#b37410',
-      emissiveIntensity: 0.22,
-      roughness: 0.62,
-    });
-    for (let r = 0; r < 10; r++) {
-      const a = (r / 10) * Math.PI * 2;
-      const ray = new THREE.Mesh(rayGeo, rayMat);
-      ray.position.set(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0);
-      ray.rotation.z = a - Math.PI / 2;
-      sunGroup.add(ray);
-    }
-    this.sceneryGroup.add(sunGroup);
-    const sunWire = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.015, 0.015, sunY + 0.68, 6),
-      new THREE.MeshStandardMaterial({ color: '#c4a158', metalness: 0.6, roughness: 0.4 })
-    );
-    sunWire.position.set(sunX, (sunY - 0.68) / 2, sunZ - 0.05);
-    this.sceneryGroup.add(sunWire);
-    this.animatedParts.push({
-      update: (time) => {
-        sunGroup.rotation.z = time * 0.22;
-        sunGroup.position.y = sunY + Math.sin(time * 0.9) * 0.08;
-      },
-    });
-
-    // Floating Scissor-Cut Mid-Century Cream Paper Clouds mounted on thin brass wire rods!
-    const cloudConfigs = [
-      { x: -boardW * 0.28, y: 2.95, z: northZ - 1.9, s: 1.04 },
-      { x: boardW * 0.16, y: 3.35, z: northZ - 2.35, s: 1.18 },
-    ];
-    for (let i = 0; i < cloudConfigs.length; i++) {
-      const c = cloudConfigs[i];
-      const cloud = this.createPaperCloud(c.s);
-      cloud.position.set(c.x, c.y, c.z);
-      this.sceneryGroup.add(cloud);
-
-      const wire = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.014, 0.014, c.y + 0.68, 6),
-        new THREE.MeshStandardMaterial({ color: '#d4b46c', metalness: 0.55, roughness: 0.4 })
-      );
-      wire.position.set(c.x, (c.y - 0.68) / 2, c.z - 0.04);
-      this.sceneryGroup.add(wire);
-
-      const baseY = c.y;
-      this.animatedParts.push({
-        update: (time) => {
-          cloud.position.y = baseY + Math.sin(time * 1.1 + i * 2.2) * 0.1;
-          cloud.rotation.z = Math.sin(time * 0.75 + i) * 0.04;
-        },
-      });
+      this.addMiniatureBarn(-boardW * 0.12, -0.86, northZ - 0.55, false, theme);
     }
   }
 
@@ -1429,11 +1480,11 @@ export class PaperDioramaWorld {
     tree.position.set(x, y, z);
     tree.scale.setScalar(scale);
 
-    // Pale lathe-turned birch wooden disc base anchoring the paper tree to the craft desk!
+    // Corrugated kraft cardboard coin base anchoring the paper tree to the desk!
     const moundMat = new THREE.MeshStandardMaterial({
       map: this.textures.woodTokenMap,
-      color: theme === 'winter' ? '#eef6fa' : '#f2dfc2',
-      roughness: 0.78,
+      color: theme === 'winter' ? '#e6eff4' : '#d8b482',
+      roughness: 0.84,
     });
     const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.1, 18), moundMat);
     mound.position.y = 0.05;
@@ -1472,7 +1523,6 @@ export class PaperDioramaWorld {
     });
 
     if (theme !== 'winter' && (idx % 2 === 1 || theme === 'autumn')) {
-      // Crisp Mid-Century Scissor-Cut Multi-Lobed Flat Cardstock Tree Canopy (matching our 1+4 mockups!)
       const canopyShape = new THREE.Shape();
       canopyShape.moveTo(-0.34, 0.05);
       canopyShape.bezierCurveTo(-0.88, 0.12, -0.92, 0.72, -0.46, 0.94);
@@ -1501,7 +1551,6 @@ export class PaperDioramaWorld {
         tree.add(blade);
       }
     } else {
-      // Layered Folded-Paper Architectural Mid-Century Conifer Tiers!
       const tiers = [
         { y: 1.32, r: 0.82, h: 0.62 },
         { y: 1.78, r: 0.63, h: 0.56 },
@@ -1526,119 +1575,151 @@ export class PaperDioramaWorld {
     });
   }
 
-  private addMiniatureBarn(x: number, y: number, z: number, isAutumn = false): void {
+  private addMiniatureBarn(
+    x: number,
+    y: number,
+    z: number,
+    isAutumn = false,
+    theme: BoardTheme = 'spring'
+  ): void {
     const barn = new THREE.Group();
     barn.position.set(x, y, z);
-    barn.rotation.y = isAutumn ? -0.2 : 0.22;
+    barn.rotation.y = isAutumn ? -0.16 : 0.14;
+
+    // Tall Folded-Kraft Cardboard Cliff Plateau elevating the Barn proudly behind the battlefield!
+    const plateauH = 1.18;
+    const plateauW = 4.2;
+    const plateauD = 2.6;
+    const cartonMat = new THREE.MeshStandardMaterial({
+      map: this.textures.getCliffSideTexture(theme),
+      roughness: 0.88,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.02,
+    });
+    const topLawnColor =
+      theme === 'winter' ? '#e8f1f6' : isAutumn ? '#dfa83e' : '#85ab72';
+    const topLawnMat = new THREE.MeshStandardMaterial({
+      color: topLawnColor,
+      roughness: 0.88,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.014,
+    });
+    const plateau = compactMultiMaterialMesh(new THREE.BoxGeometry(plateauW, plateauH, plateauD), [
+      cartonMat,
+      cartonMat,
+      topLawnMat,
+      cartonMat,
+      cartonMat,
+      cartonMat,
+    ]);
+    plateau.position.y = plateauH / 2;
+    plateau.castShadow = true;
+    plateau.receiveShadow = true;
+    addInkEdges(plateau, 0x5c3c1e, 0.34);
+    barn.add(plateau);
+
+    // Overhanging cut-paper grass lip on plateau top
+    const plateauCap = new THREE.Mesh(
+      new THREE.BoxGeometry(plateauW + 0.1, 0.05, plateauD + 0.1),
+      topLawnMat
+    );
+    plateauCap.position.y = plateauH + 0.01;
+    plateauCap.castShadow = true;
+    plateauCap.receiveShadow = true;
+    barn.add(plateauCap);
+
+    // Heroic Corrugated Coral-Red Barn with Folded Mustard-Ochre Gable Roof!
+    const house = new THREE.Group();
+    house.position.set(0, plateauH + 0.03, -0.12);
 
     const wallMat = new THREE.MeshStandardMaterial({
       map: this.textures.barnWallMap,
-      color: isAutumn ? '#e3a588' : '#ffffff',
+      color: isAutumn ? '#e29876' : '#f26a4b',
       roughness: 0.86,
       bumpMap: this.textures.corrugatedBump,
-      bumpScale: 0.025,
+      bumpScale: 0.032,
     });
     const trimMat = new THREE.MeshStandardMaterial({
-      map: this.textures.fenceWoodMap,
-      color: '#fbf4e4',
-      roughness: 0.84,
+      color: '#f4b378',
+      roughness: 0.86,
     });
     const roofMat = new THREE.MeshStandardMaterial({
       map: this.textures.barnRoofMap,
+      color: '#e5b84b',
       roughness: 0.88,
       bumpMap: this.textures.corrugatedBump,
       bumpScale: 0.025,
     });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.4, 1.3), wallMat);
-    body.position.y = 0.7;
+    // Extruded classic gable-house silhouette (exact architectural corrugated barn from Proposal 05!)
+    const barnW = 2.15;
+    const barnWallH = 1.25;
+    const barnPeakH = 2.08;
+    const barnD = 1.65;
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-barnW / 2, 0);
+    gableShape.lineTo(barnW / 2, 0);
+    gableShape.lineTo(barnW / 2, barnWallH);
+    gableShape.lineTo(0, barnPeakH);
+    gableShape.lineTo(-barnW / 2, barnWallH);
+    gableShape.closePath();
+
+    const bodyGeo = new THREE.ExtrudeGeometry(gableShape, { depth: barnD, bevelEnabled: false });
+    bodyGeo.translate(0, 0, -barnD / 2);
+    const body = new THREE.Mesh(bodyGeo, wallMat);
     body.castShadow = true;
     body.receiveShadow = true;
-    addInkEdges(body, 0x7a482c, 0.24);
-    barn.add(body);
+    addInkEdges(body, 0x703420, 0.3);
+    house.add(body);
 
-    // Folded corrugated mustard/kraft pitched roof
-    const roofGeo = new THREE.ConeGeometry(1.48, 0.9, 4);
-    roofGeo.rotateY(Math.PI / 4);
-    const roof = new THREE.Mesh(roofGeo, roofMat);
-    roof.position.y = 1.82;
-    roof.scale.set(1.1, 1, 0.84);
-    roof.castShadow = true;
-    addInkEdges(roof, 0x7c5428, 0.24);
-    barn.add(roof);
-
-    // Framed cream cardstock barn door + dark loft window with golden cut-paper hay!
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.74, 0.07), trimMat);
-    door.position.set(0, 0.37, 0.66);
-    addInkEdges(door, 0x8a643e, 0.28);
-    barn.add(door);
-
-    const loftFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.07), trimMat);
-    loftFrame.position.set(0, 1.06, 0.66);
-    const loftInner = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.22, 0.08),
-      new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: 0.9 })
-    );
-    loftInner.position.set(0, 1.06, 0.67);
-    const hayPeek = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.1, 0.12),
-      new THREE.MeshStandardMaterial({ map: this.textures.haystackMap, roughness: 0.9 })
-    );
-    hayPeek.position.set(0, 1.0, 0.69);
-    barn.add(loftFrame, loftInner, hayPeek);
-
-    // Cylindrical Corrugated Silo beside the Barn!
-    const siloSide = isAutumn ? 1 : -1;
-    const silo = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 1.72, 16), wallMat);
-    silo.position.set(siloSide * 1.16, 0.86, -0.14);
-    silo.castShadow = true;
-    silo.receiveShadow = true;
-    const siloDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.37, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      roofMat
-    );
-    siloDome.position.set(siloSide * 1.16, 1.72, -0.14);
-    siloDome.castShadow = true;
-    barn.add(silo, siloDome);
-
-    // Gently spinning Cardboard & Birch Windmill Tower on the opposite side of the Barn!
-    const millTower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.32, 1.65, 10),
-      new THREE.MeshStandardMaterial({ map: this.textures.corrugatedMap, color: '#e8cba0', roughness: 0.86 })
-    );
-    millTower.position.set(-siloSide * 1.24, 0.82, -0.18);
-    millTower.castShadow = true;
-    barn.add(millTower);
-
-    const blades = new THREE.Group();
-    blades.position.set(-siloSide * 1.24, 1.56, 0.06);
-    const bladeMat = new THREE.MeshStandardMaterial({
-      map: this.textures.fenceWoodMap,
-      color: '#fffbf0',
-      roughness: 0.82,
-    });
-    for (let b = 0; b < 4; b++) {
-      const sail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.03), bladeMat);
-      const ang = (b / 4) * Math.PI * 2;
-      sail.position.set(Math.cos(ang) * 0.34, Math.sin(ang) * 0.34, 0);
-      sail.rotation.z = ang - Math.PI / 2;
-      sail.castShadow = true;
-      blades.add(sail);
+    // Folded 2-panel mustard-ochre gable roof sheets overhanging both sides!
+    const slopeLen = Math.hypot(barnW / 2 + 0.16, barnPeakH - barnWallH + 0.08);
+    const slopeAng = Math.atan2(barnPeakH - barnWallH, barnW / 2);
+    for (const side of [-1, 1]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.075, barnD + 0.22), roofMat);
+      panel.position.set(
+        side * (barnW * 0.27),
+        (barnPeakH + barnWallH) * 0.5 + 0.03,
+        0
+      );
+      panel.rotation.z = -side * slopeAng;
+      panel.castShadow = true;
+      panel.receiveShadow = true;
+      addInkEdges(panel, 0x7c541f, 0.28);
+      house.add(panel);
     }
-    const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12),
-      new THREE.MeshStandardMaterial({ color: '#d45a44', roughness: 0.68 })
-    );
-    hub.rotation.x = Math.PI / 2;
-    blades.add(hub);
-    barn.add(blades);
 
+    // Framed coral-kraft X-braced Barn Door + crisp dark square loft window!
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.78, 0.06), trimMat);
+    door.position.set(0, 0.4, barnD / 2 + 0.02);
+    addInkEdges(door, 0x7a4224, 0.35);
+    house.add(door);
+
+    const braceMat = new THREE.MeshStandardMaterial({ color: '#d8583c', roughness: 0.86 });
+    for (const rot of [0.78, -0.78]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.075, 0.03), braceMat);
+      brace.position.set(0, 0.4, barnD / 2 + 0.05);
+      brace.rotation.z = rot;
+      house.add(brace);
+    }
+
+    const loftFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.06), trimMat);
+    loftFrame.position.set(0, 1.38, barnD / 2 + 0.02);
+    const loftInner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.3, 0.075),
+      new THREE.MeshStandardMaterial({ color: '#2b1a0e', roughness: 0.94 })
+    );
+    loftInner.position.set(0, 1.38, barnD / 2 + 0.03);
+    house.add(loftFrame, loftInner);
+
+    barn.add(house);
     this.sceneryGroup.add(barn);
-    this.animatedParts.push({
-      update: (time) => {
-        blades.rotation.z = -time * 0.85;
-      },
-    });
+
+    // Upright colorful cut-paper tulips & daisies blooming beside the Barn on the plateau!
+    if (theme !== 'winter') {
+      this.addPaperFlowerCluster(x - 1.42, y + plateauH + 0.03, z + 0.55, theme, 5);
+      this.addPaperFlowerCluster(x + 1.45, y + plateauH + 0.03, z + 0.45, theme, 6);
+    }
   }
 
   private addGreenhouseArches(boardW: number, zPos: number): void {
@@ -1699,26 +1780,57 @@ export class PaperDioramaWorld {
   }
 
   private createPaperCloud(scale: number): THREE.Group {
-    // Crisp scissor-cut matte cream construction-paper cloud puffs (NO dark brown cartoon rim!)
+    // Flat-bottomed Mid-Century double-layered scissor-cut matte cream construction-paper cloud!
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({
+    const backMat = new THREE.MeshStandardMaterial({
       map: this.textures.cloudMap,
-      roughness: 0.88,
+      color: '#fbf5e4',
+      roughness: 0.9,
       bumpMap: this.textures.paperBump,
       bumpScale: 0.008,
     });
-    const puffs = [
-      { x: 0, y: 0.14, r: 0.5 },
-      { x: -0.44, y: 0, r: 0.37 },
-      { x: 0.45, y: -0.02, r: 0.35 },
-    ];
-    for (const pf of puffs) {
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(pf.r, pf.r, 0.12, 18), mat);
-      disc.rotation.x = Math.PI / 2;
-      disc.position.set(pf.x, pf.y, 0);
-      disc.castShadow = true;
-      g.add(disc);
-    }
+    const frontMat = new THREE.MeshStandardMaterial({
+      map: this.textures.cloudMap,
+      color: '#fffdf7',
+      roughness: 0.86,
+      bumpMap: this.textures.paperBump,
+      bumpScale: 0.006,
+    });
+
+    const buildCloudShape = (sx: number, sy: number) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-0.92 * sx, -0.18 * sy);
+      sh.lineTo(0.92 * sx, -0.18 * sy);
+      sh.quadraticCurveTo(1.06 * sx, -0.18 * sy, 1.02 * sx, 0.06 * sy);
+      sh.bezierCurveTo(0.98 * sx, 0.36 * sy, 0.68 * sx, 0.44 * sy, 0.52 * sx, 0.34 * sy);
+      sh.bezierCurveTo(0.46 * sx, 0.72 * sy, -0.08 * sx, 0.78 * sy, -0.22 * sx, 0.46 * sy);
+      sh.bezierCurveTo(-0.44 * sx, 0.62 * sy, -0.82 * sx, 0.44 * sy, -0.84 * sx, 0.18 * sy);
+      sh.quadraticCurveTo(-1.04 * sx, 0.1 * sy, -0.92 * sx, -0.18 * sy);
+      return sh;
+    };
+
+    const backGeo = new THREE.ExtrudeGeometry(buildCloudShape(1.0, 1.0), {
+      depth: 0.045,
+      bevelEnabled: false,
+      curveSegments: 14,
+    });
+    const backLayer = new THREE.Mesh(backGeo, backMat);
+    backLayer.castShadow = true;
+    backLayer.receiveShadow = true;
+    addInkEdges(backLayer, 0xcabca0, 0.22);
+
+    // Raised inner foam-mounted cardstock puff layer for genuine shadowbox cloud depth!
+    const frontGeo = new THREE.ExtrudeGeometry(buildCloudShape(0.74, 0.72), {
+      depth: 0.038,
+      bevelEnabled: false,
+      curveSegments: 12,
+    });
+    const frontLayer = new THREE.Mesh(frontGeo, frontMat);
+    frontLayer.position.set(0.06, -0.02, 0.068);
+    frontLayer.castShadow = true;
+    frontLayer.receiveShadow = true;
+
+    g.add(backLayer, frontLayer);
     g.scale.setScalar(scale);
     return g;
   }

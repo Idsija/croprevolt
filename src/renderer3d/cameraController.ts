@@ -11,8 +11,8 @@ export interface CameraRigState {
 
 const MIN_PITCH = 0.32; // ~18 deg (low dramatic over-the-shoulder)
 const MAX_PITCH = 1.38; // ~79 deg (Tacticam bird's eye)
-const DEFAULT_TACTICAL_YAW = -0.24; // Subtle diorama angle showing 3D crate sides & cardboard depth
-const DEFAULT_TACTICAL_PITCH = 0.72; // ~41 deg Paper Mario / Mario+Rabbids angle
+const DEFAULT_TACTICAL_YAW = -0.24; // Subtle diorama angle showing 3D crate sides, folded cliffs & layered paper depth
+const DEFAULT_TACTICAL_PITCH = 0.62; // ~35.5 deg tabletop diorama angle showcasing vertical cliffs, 7-ply slab & studio backdrop
 const TACTICAM_PITCH = 1.3; // ~74.5 deg high tactical overview
 
 export class TacticalCameraController {
@@ -23,7 +23,7 @@ export class TacticalCameraController {
   private hudShiftCur = 0;
 
   private mode: CameraMode3D = 'tactical';
-  private baseDistance = 13.5;
+  private baseDistance = 12.8;
   private zoomFactor = 1; // 0.65..1.9 (higher = closer zoom%)
   private boardHalfX = 4.5;
   private boardHalfZ = 6.0;
@@ -36,13 +36,13 @@ export class TacticalCameraController {
   // Smooth interpolated actual camera parameters
   private curYaw = DEFAULT_TACTICAL_YAW;
   private curPitch = DEFAULT_TACTICAL_PITCH;
-  private curDistance = 13.5;
+  private curDistance = 12.8;
   private curTarget = new THREE.Vector3(0, 0.25, 0.35);
 
   // Desired frame target (computed from mode + aim pair)
   private desiredYaw = DEFAULT_TACTICAL_YAW;
   private desiredPitch = DEFAULT_TACTICAL_PITCH;
-  private desiredDistance = 13.5;
+  private desiredDistance = 12.8;
   private desiredTarget = new THREE.Vector3(0, 0.25, 0.35);
 
   // Over-the-shoulder Aim Cam anchor points
@@ -85,7 +85,7 @@ export class TacticalCameraController {
     const fitH = (boardH * 0.72) / Math.tan(vFovRad / 2);
     const widthMargin = aspect < 0.85 ? 0.92 : 0.72;
     const fitW = (boardW * widthMargin) / Math.tan(hFovRad / 2);
-    this.baseDistance = THREE.MathUtils.clamp(Math.max(fitH, fitW) + 2.4, 10.5, 32.0);
+    this.baseDistance = THREE.MathUtils.clamp(Math.max(fitH, fitW) + 1.7, 9.8, 30.0);
     this.updateDesiredFromMode();
   }
 

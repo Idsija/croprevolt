@@ -48,7 +48,7 @@ function disposeGroupChildren(group: THREE.Group): void {
     group.remove(child);
     child.traverse((obj) => {
       const m = obj as THREE.Mesh;
-      if (m.geometry) m.geometry.dispose();
+      if (m.geometry && !obj.userData.sharedGeo) m.geometry.dispose();
       if (m.material) {
         if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
         else m.material.dispose();
@@ -71,16 +71,17 @@ export class TacticalOverlaySystem3D {
   private telegraphBeacons: THREE.Object3D[] = [];
   private shieldSprites: THREE.Object3D[] = [];
 
-  // Shared tile plate geometry
-  private plateGeo = new THREE.PlaneGeometry(TILE_SIZE_3D * 0.88, TILE_SIZE_3D * 0.88);
+  // Shared tile plate & crisp 3D luminous inset border ring geometries
+  private plateGeo = new THREE.PlaneGeometry(TILE_SIZE_3D * 0.89, TILE_SIZE_3D * 0.89);
   private frameGeo: THREE.BufferGeometry;
+  private frameRingGeo: THREE.ShapeGeometry;
 
   constructor(textures: CraftTextureLibrary) {
     this.textures = textures;
     this.plateGeo.rotateX(-Math.PI / 2);
 
-    // Crisp square border loop geometry
-    const h = TILE_SIZE_3D * 0.445;
+    // Crisp square border loop geometry (kept for outer edge sheen)
+    const h = TILE_SIZE_3D * 0.45;
     const pts = [
       new THREE.Vector3(-h, 0, -h),
       new THREE.Vector3(h, 0, -h),
@@ -89,6 +90,25 @@ export class TacticalOverlaySystem3D {
       new THREE.Vector3(-h, 0, -h),
     ];
     this.frameGeo = new THREE.BufferGeometry().setFromPoints(pts);
+
+    // Bold flat 3D inset luminous square border frame (renders thick & glowing at every zoom/DPR!)
+    const outer = TILE_SIZE_3D * 0.445;
+    const inner = TILE_SIZE_3D * 0.382;
+    const ringShape = new THREE.Shape();
+    ringShape.moveTo(-outer, -outer);
+    ringShape.lineTo(outer, -outer);
+    ringShape.lineTo(outer, outer);
+    ringShape.lineTo(-outer, outer);
+    ringShape.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-inner, -inner);
+    hole.lineTo(inner, -inner);
+    hole.lineTo(inner, inner);
+    hole.lineTo(-inner, inner);
+    hole.closePath();
+    ringShape.holes.push(hole);
+    this.frameRingGeo = new THREE.ShapeGeometry(ringShape);
+    this.frameRingGeo.rotateX(-Math.PI / 2);
 
     this.root.add(this.tileLayer);
     this.root.add(this.ribbonLayer);
@@ -214,17 +234,31 @@ export class TacticalOverlaySystem3D {
       depthWrite: false,
     });
     const mesh = new THREE.Mesh(this.plateGeo, mat);
+    mesh.userData.sharedGeo = true;
     mesh.position.copy(p);
     this.tileLayer.add(mesh);
 
     if (borderColor !== undefined) {
+      // Luminous flat 3D inset square glow rim (Signature Proposal 05 cyan/gold tactical tile frame!)
+      const rimMat = new THREE.MeshBasicMaterial({
+        color: borderColor,
+        transparent: true,
+        opacity: Math.min(1, borderOpacity * 0.96),
+        depthWrite: false,
+      });
+      const rim = new THREE.Mesh(this.frameRingGeo, rimMat);
+      rim.userData.sharedGeo = true;
+      rim.position.set(p.x, p.y + 0.004, p.z);
+      this.tileLayer.add(rim);
+
       const lineMat = new THREE.LineBasicMaterial({
         color: borderColor,
         transparent: true,
         opacity: borderOpacity,
       });
       const frame = new THREE.Line(this.frameGeo, lineMat);
-      frame.position.set(p.x, p.y + 0.005, p.z);
+      frame.userData.sharedGeo = true;
+      frame.position.set(p.x, p.y + 0.007, p.z);
       this.tileLayer.add(frame);
     }
   }
@@ -341,10 +375,10 @@ export class TacticalOverlaySystem3D {
         this.addTilePlate(
           b,
           node.pos,
-          isBounce ? 0xee4c88 : isBurrow ? 0x2de0cf : 0x32ddd4,
-          isFocused ? 0.52 : isBounce || isBurrow ? 0.42 : 0.32,
-          isFocused ? 0xfff0a8 : isBounce ? 0xffd1e6 : isBurrow ? 0xb5fff7 : 0x8efaf2,
-          isFocused ? 1 : 0.9,
+          isBounce ? 0xee4c88 : isBurrow ? 0x2de0cf : 0x3ef0e4,
+          isFocused ? 0.52 : isBounce || isBurrow ? 0.42 : 0.34,
+          isFocused ? 0xfff0a8 : isBounce ? 0xffd1e6 : isBurrow ? 0xc4fff9 : 0xb2fff9,
+          isFocused ? 1 : 0.94,
           0.026
         );
       }
@@ -849,5 +883,6 @@ export class TacticalOverlaySystem3D {
     disposeGroupChildren(this.cursorGroup);
     this.plateGeo.dispose();
     this.frameGeo.dispose();
+    this.frameRingGeo.dispose();
   }
 }
